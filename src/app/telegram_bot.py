@@ -235,7 +235,14 @@ def metrics_text() -> str:
                     f"  log-loss: <code>{metrics['log_loss']:.3f}</code>"
                 )
             if metrics.get("brier") is not None:
-                lines.append(f"  Brier: <code>{metrics['brier']:.3f}</code>")
+                brier = f"{metrics['brier']:.3f}"
+                if metrics.get("brier_raw") is not None:
+                    brier += f" (было {metrics['brier_raw']:.3f})"
+                lines.append(f"  Brier: <code>{brier}</code>")
+            if metrics.get("calibration"):
+                lines.append(
+                    f"  калибровка: <code>{escape(str(metrics['calibration']))}</code>"
+                )
             lines.append("")
         except FileNotFoundError:
             lines.append(f"❌ <b>{model}</b>: метрики не найдены")

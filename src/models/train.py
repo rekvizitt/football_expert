@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 import joblib
 import json
+from sklearn.base import clone
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import RandomizedSearchCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
@@ -122,6 +124,25 @@ class ModelTrainer:
             logger.error(f'Ошибка оценки модели: {e}')
             return None, None, None, None, None
 
+    def calibrate_model(self, model, X_train, y_train, method='sigmoid'):
+        """Калибрует вероятности на кросс-валидации train-выборки.
+
+        ``cv=5`` переобучает копию модели на фолдах и подбирает отображение
+        вероятностей; test-сезон в калибровке не участвует.
+        """
+        try:
+            calibrated = CalibratedClassifierCV(
+                clone(model), method=method, cv=5
+            )
+            calibrated.fit(X_train, y_train)
+            logger.debug(
+                f'{type(model).__name__} откалибрована методом {method}'
+            )
+            return calibrated
+        except Exception as e:
+            logger.error(f'Ошибка калибровки {type(model).__name__}: {e}')
+            return None
+
     def save_model(self, model, model_name):
         """
         Сохранение модели.
@@ -180,21 +201,49 @@ class ModelTrainer:
         # Обучение, настройка и оценка моделей
         for model_name, (model_class, kwargs) in models.items():
             model = self.train_model(model_class, X_train, y_train, **kwargs)
-            if model is not None:
-                tuned_model = self.tune_hyperparameters(model_class, X_train, y_train, param_grids[model_name])
-                if tuned_model is not None:
-                    accuracy, f1, roc_auc, logloss, brier = self.evaluate_model(
-                        tuned_model, X_test, y_test
-                    )
-                    metrics = {
-                        'accuracy': accuracy,
-                        'f1': f1,
-                        'roc_auc': roc_auc,
-                        'log_loss': logloss,
-                        'brier': brier,
-                    }
-                    self.save_metrics(metrics, model_name)
-                    self.save_model(tuned_model, model_name)
+            if model is None:
+                continue
+
+            tuned_model = self.tune_hyperparameters(
+                model_class, X_train, y_train, param_grids[model_name]
+            )
+            if tuned_model is None:
+                continue
+
+            accuracy, f1, roc_auc, logloss, brier = self.evaluate_model(
+                tuned_model, X_test, y_test
+            )
+            calibrated_model = self.calibrate_model(
+                tuned_model, X_train, y_train
+            )
+
+            if calibrated_model is not None:
+                c_acc, c_f1, c_roc, c_logloss, c_brier = self.evaluate_model(
+                    calibrated_model, X_test, y_test
+                )
+                metrics = {
+                    'accuracy': c_acc,
+                    'f1': c_f1,
+                    'roc_auc': c_roc,
+                    'log_loss': c_logloss,
+                    'brier': c_brier,
+                    'log_loss_raw': logloss,
+                    'brier_raw': brier,
+                    'calibration': 'sigmoid',
+                }
+                self.save_metrics(metrics, model_name)
+                self.save_model(calibrated_model, model_name)
+            else:
+                metrics = {
+                    'accuracy': accuracy,
+                    'f1': f1,
+                    'roc_auc': roc_auc,
+                    'log_loss': logloss,
+                    'brier': brier,
+                    'calibration': None,
+                }
+                self.save_metrics(metrics, model_name)
+                self.save_model(tuned_model, model_name)
 
 if __name__ == "__main__":
     trainer = ModelTrainer()
