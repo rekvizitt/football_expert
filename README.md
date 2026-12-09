@@ -48,6 +48,19 @@ pip install -r requirements.txt
 > На Linux Mint команды `python` по умолчанию нет — используйте `python3`
 > для создания venv. Внутри активированного окружения `python` работает.
 
+## Быстрый запуск
+
+```bash
+bash scripts/run_all.sh   # сайт + Telegram-бот
+bash scripts/run_web.sh   # только сайт
+bash scripts/run_bot.sh   # только бот
+bash scripts/share.sh     # сайт + публичная ссылка localhost.run
+```
+
+`run_web.sh` печатает локальный и LAN-адрес. `run_all.sh` держит Flask в
+фоне (лог `logs/web.log`), а бота — в текущем терминале; `Ctrl+C`
+останавливает обоих.
+
 ## Быстрый старт
 
 ### 1. Данные и модели
