@@ -3,6 +3,11 @@ import io
 import json
 import sqlite3
 import os
+from pathlib import Path
+
+import pandas as pd
+
+from src.config import ConfigManager
 from src.logger import logger
 import src.data.utils as utils
 from src.data.prepare_data import DataPrepare
@@ -105,6 +110,23 @@ class DataBaseManager:
                 timestamp TEXT DEFAULT CURRENT_TIMESTAMP
             )
             """)
+
+            # Миграции: счёт матча и уникальность прогноза на матч.
+            match_columns = [
+                row[1] for row in conn.execute("PRAGMA table_info(matches)")
+            ]
+            if "home_score" not in match_columns:
+                conn.execute("ALTER TABLE matches ADD COLUMN home_score INTEGER")
+            if "away_score" not in match_columns:
+                conn.execute("ALTER TABLE matches ADD COLUMN away_score INTEGER")
+            try:
+                conn.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_predictions_match "
+                    "ON predictions(match_id)"
+                )
+            except sqlite3.Error:
+                logger.warning("Не удалось создать уникальный индекс predictions")
+
            
             conn.commit()
 
@@ -202,6 +224,93 @@ class DataBaseManager:
             logger.error(f"Error optimizing database: {e}")
             return {'success': False, 'error': str(e)}
 
+    @staticmethod
+    def _friendly_view(table_name):
+        """Возвращает SQL и колонки для таблиц, где ID нужно заменить именами."""
+        if table_name == "matches":
+            sql = """
+                SELECT m.match_id,
+                       h.name AS home_team,
+                       a.name AS away_team,
+                       l.name AS league,
+                       m.match_date,
+                       m.status,
+                       m.home_score,
+                       m.away_score
+                FROM matches m
+                JOIN teams h ON h.team_id = m.home_team_id
+                JOIN teams a ON a.team_id = m.away_team_id
+                LEFT JOIN leagues l ON l.league_id = m.league_id
+                ORDER BY m.match_date DESC, m.match_id DESC
+            """
+            columns = [
+                {"name": "match_id", "type": "INTEGER"},
+                {"name": "home_team", "type": "TEXT"},
+                {"name": "away_team", "type": "TEXT"},
+                {"name": "league", "type": "TEXT"},
+                {"name": "match_date", "type": "DATE"},
+                {"name": "status", "type": "TEXT"},
+                {"name": "home_score", "type": "INTEGER"},
+                {"name": "away_score", "type": "INTEGER"},
+            ]
+            return sql, columns
+
+        if table_name == "match_stats":
+            sql = """
+                SELECT ms.stats_id,
+                       t.name AS team,
+                       CASE WHEN ms.is_home = 1 THEN 'дома' ELSE 'в гостях' END AS side,
+                       ms.goals_scored_last5,
+                       ms.goals_conceded_last5,
+                       ms.wins_last5,
+                       ms.draws_last5,
+                       ms.losses_last5,
+                       ms.possession,
+                       ms.ga_per90,
+                       ms.performance_ga,
+                       ms.attack_rating,
+                       ms.midfield_rating,
+                       ms.defense_rating,
+                       ms.overall_rating
+                FROM match_stats ms
+                JOIN teams t ON t.team_id = ms.team_id
+                ORDER BY ms.stats_id DESC
+            """
+            columns = [
+                {"name": "stats_id", "type": "INTEGER"},
+                {"name": "team", "type": "TEXT"},
+                {"name": "side", "type": "TEXT"},
+                {"name": "goals_scored_last5", "type": "INTEGER"},
+                {"name": "goals_conceded_last5", "type": "INTEGER"},
+                {"name": "wins_last5", "type": "INTEGER"},
+                {"name": "draws_last5", "type": "INTEGER"},
+                {"name": "losses_last5", "type": "INTEGER"},
+                {"name": "possession", "type": "REAL"},
+                {"name": "ga_per90", "type": "REAL"},
+                {"name": "performance_ga", "type": "INTEGER"},
+                {"name": "attack_rating", "type": "INTEGER"},
+                {"name": "midfield_rating", "type": "INTEGER"},
+                {"name": "defense_rating", "type": "INTEGER"},
+                {"name": "overall_rating", "type": "INTEGER"},
+            ]
+            return sql, columns
+
+        if table_name == "teams":
+            sql = """
+                SELECT t.team_id, t.name AS team, l.name AS league
+                FROM teams t
+                LEFT JOIN leagues l ON l.league_id = t.league_id
+                ORDER BY t.name
+            """
+            columns = [
+                {"name": "team_id", "type": "INTEGER"},
+                {"name": "team", "type": "TEXT"},
+                {"name": "league", "type": "TEXT"},
+            ]
+            return sql, columns
+
+        return None
+
     def get_table_data(self, table_name, page=1, per_page=20,
                        sort_column=None, sort_order='asc',
                        filter_column=None, filter_value=None, filter_strict=False):
@@ -213,12 +322,19 @@ class DataBaseManager:
                 if not cursor.fetchone():
                     return {'success': False, 'error': f"Таблица '{table_name}' не существует"}
 
-                # Получение структуры таблицы
-                cursor = conn.execute(f"PRAGMA table_info({table_name})")
-                columns = [{'name': col[1], 'type': col[2]} for col in cursor.fetchall()]
+                # Понятные представления для служебных таблиц
+                view = self._friendly_view(table_name)
+                if view is not None:
+                    view_sql, columns = view
+                    cursor = conn.execute(view_sql)
+                else:
+                    cursor = conn.execute(f"PRAGMA table_info({table_name})")
+                    columns = [
+                        {'name': col[1], 'type': col[2]}
+                        for col in cursor.fetchall()
+                    ]
+                    cursor = conn.execute(f"SELECT * FROM {table_name}")
 
-                # Получение всех данных (без пагинации)
-                cursor = conn.execute(f"SELECT * FROM {table_name}")
                 all_rows = [dict(row) for row in cursor.fetchall()]
                 
                 # Фильтрация через GDS
@@ -247,7 +363,7 @@ class DataBaseManager:
                 if sort_column:
                     col_type = next((col['type'].lower() for col in columns if col['name'] == sort_column), None)
                     
-                    if col_type in ['text', 'varchar']:
+                    if col_type in ['text', 'varchar', 'date', 'timestamp', 'datetime', None]:
                         # Для текстовых полей — собственная сортировка
                         reverse_sort = (sort_order == 'desc')
                         sorted_data = sorted(
@@ -302,6 +418,232 @@ class DataBaseManager:
             return match.iloc[0]['date'].date()
         else:
             return datetime.date.today()
+
+    # ------------------------------------------------------------------ #
+    # Заполнение реальными данными проекта
+    # ------------------------------------------------------------------ #
+    @staticmethod
+    def _parse_score(score):
+        if score is None or pd.isna(score):
+            return None, None
+        text = str(score).strip()
+        for separator in ("\u2013", "\u2014", "-", ":"):
+            if separator in text:
+                left, right = text.split(separator, 1)
+                try:
+                    return int(left.strip()), int(right.strip())
+                except ValueError:
+                    return None, None
+        return None, None
+
+    @staticmethod
+    def _date_str(value):
+        if value is None or pd.isna(value):
+            return None
+        return pd.Timestamp(value).strftime("%Y-%m-%d")
+
+    def fill_from_project_data(self, max_stat_matches: int = 250) -> dict:
+        """Заполняет SQLite реальными матчами, командами и статистикой.
+
+        Статистика считается только для последних ``max_stat_matches``
+        завершённых матчей, чтобы заполнение не занимало минуты.
+        """
+        from src.app.league_meta import LEAGUE_META
+
+        config = ConfigManager()
+        processed = Path(config.processed_dir)
+
+        finished = utils.load_data(processed / "match_results.json")
+        upcoming = utils.load_data(processed / "upcoming_matches.json")
+        ratings = utils.load_data(processed / "team_ratings.json")
+
+        if finished.empty:
+            return {"success": False, "error": "match_results.json пуст"}
+
+        finished = finished.copy()
+        finished["date"] = pd.to_datetime(finished["date"], errors="coerce")
+        if not upcoming.empty:
+            upcoming = upcoming.copy()
+            upcoming["date"] = pd.to_datetime(upcoming["date"], errors="coerce")
+
+        counts = {
+            "leagues": 0,
+            "teams": 0,
+            "matches": 0,
+            "upcoming": 0,
+            "stats": 0,
+        }
+
+        with self._get_connection() as conn:
+            for name, meta in LEAGUE_META.items():
+                cursor = conn.execute(
+                    "INSERT OR IGNORE INTO leagues (name, country) VALUES (?, ?)",
+                    (name, meta.get("country")),
+                )
+                counts["leagues"] += cursor.rowcount
+
+            league_ids = {
+                row["name"]: row["league_id"]
+                for row in conn.execute("SELECT league_id, name FROM leagues")
+            }
+
+            team_league = {}
+            if not ratings.empty:
+                current = ratings[
+                    ratings["season"].astype(str) == str(config.predict_season)
+                ]
+                for _, row in current.iterrows():
+                    team_league[row["team"]] = row["league"]
+
+            for _, row in finished.iterrows():
+                team_league.setdefault(row["home_team"], row.get("league"))
+                team_league.setdefault(row["away_team"], row.get("league"))
+            if not upcoming.empty:
+                for _, row in upcoming.iterrows():
+                    team_league.setdefault(row["home_team"], row.get("league"))
+                    team_league.setdefault(row["away_team"], row.get("league"))
+
+            for team, league in sorted(team_league.items()):
+                cursor = conn.execute(
+                    "INSERT OR IGNORE INTO teams (name, league_id) VALUES (?, ?)",
+                    (team, league_ids.get(league)),
+                )
+                counts["teams"] += cursor.rowcount
+
+            team_ids = {
+                row["name"]: row["team_id"]
+                for row in conn.execute("SELECT team_id, name FROM teams")
+            }
+
+            existing = {
+                (row["home_team_id"], row["away_team_id"], str(row["match_date"]))
+                for row in conn.execute(
+                    "SELECT home_team_id, away_team_id, match_date FROM matches"
+                )
+            }
+            match_ids = {}
+
+            def insert_match(
+                home_team,
+                away_team,
+                league,
+                date,
+                status,
+                home_score=None,
+                away_score=None,
+            ):
+                home_id = team_ids.get(home_team)
+                away_id = team_ids.get(away_team)
+                date_str = self._date_str(date)
+                if home_id is None or away_id is None or date_str is None:
+                    return None
+
+                key = (home_id, away_id, date_str)
+                if key in existing:
+                    return None
+
+                cursor = conn.execute(
+                    """INSERT INTO matches
+                       (home_team_id, away_team_id, league_id, match_date,
+                        status, home_score, away_score)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        home_id,
+                        away_id,
+                        league_ids.get(league),
+                        date_str,
+                        status,
+                        home_score,
+                        away_score,
+                    ),
+                )
+                existing.add(key)
+                return cursor.lastrowid
+
+            for _, row in finished.iterrows():
+                home_score, away_score = self._parse_score(row.get("score"))
+                played = home_score is not None and away_score is not None
+                match_id = insert_match(
+                    row["home_team"],
+                    row["away_team"],
+                    row.get("league"),
+                    row["date"],
+                    "finished" if played else "upcoming",
+                    home_score,
+                    away_score,
+                )
+                if match_id:
+                    counts["matches" if played else "upcoming"] += 1
+                    match_ids[
+                        (row["home_team"], row["away_team"], self._date_str(row["date"]))
+                    ] = match_id
+
+            if not upcoming.empty:
+                for _, row in upcoming.iterrows():
+                    match_id = insert_match(
+                        row["home_team"],
+                        row["away_team"],
+                        row.get("league"),
+                        row["date"],
+                        "upcoming",
+                    )
+                    if match_id:
+                        counts["upcoming"] += 1
+
+            played_matches = finished[finished["score"].notna()]
+            recent = played_matches.sort_values("date").tail(max_stat_matches)
+            for _, row in recent.iterrows():
+                match_id = match_ids.get(
+                    (
+                        row["home_team"],
+                        row["away_team"],
+                        self._date_str(row["date"]),
+                    )
+                )
+                if not match_id:
+                    continue
+
+                season = str(row.get("season"))
+                for is_home, team in ((1, row["home_team"]), (0, row["away_team"])):
+                    stats = self.dp.calculate_team_stats(
+                        team, row["date"], season
+                    )
+                    if not stats:
+                        continue
+
+                    conn.execute(
+                        """INSERT INTO match_stats
+                           (match_id, team_id, is_home,
+                            goals_scored_last5, goals_conceded_last5,
+                            wins_last5, draws_last5, losses_last5,
+                            possession, ga_per90, performance_ga,
+                            attack_rating, midfield_rating, defense_rating,
+                            overall_rating)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            match_id,
+                            team_ids.get(team),
+                            is_home,
+                            stats.get("goals_last_5"),
+                            stats.get("conceded_goals_last_5"),
+                            stats.get("wins_last_5"),
+                            stats.get("draws_last_5"),
+                            stats.get("losses_last_5"),
+                            stats.get("possession"),
+                            stats.get("ga_per_90"),
+                            stats.get("performance_ga"),
+                            stats.get("attack_rating"),
+                            stats.get("midfield_rating"),
+                            stats.get("defence_rating"),
+                            stats.get("overall_rating"),
+                        ),
+                    )
+                    counts["stats"] += 1
+
+            conn.commit()
+
+        logger.info("База заполнена: %s", counts)
+        return {"success": True, **counts}
 
     def fill_database(self, custom_data=False):
         """Заполнение базы данных тестовыми данными с логированием"""

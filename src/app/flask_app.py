@@ -270,9 +270,9 @@ def database_page():
         try:
             action = request.form.get('action')
             if action == 'fill_default':
-                result = database.fill_database(custom_data=False)
+                result = database.fill_from_project_data()
                 if result['success']:
-                    logger.info("Database filled with default data")
+                    logger.info("Database filled from project data: %s", result)
                 else:
                     return render_template('error.html', message=f"Ошибка при заполнении базы данных: {result.get('error', 'Неизвестная ошибка')}")
             elif action == 'fill_custom':
