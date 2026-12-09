@@ -21,7 +21,7 @@ def load_data(path):
 def save_data(data, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        data.to_json(path, orient="records", indent=4)
+        data.to_json(path, orient="records", indent=4, date_format="iso")
         logger.debug(f"Data saved to {path}")
     except Exception as e:
         logger.error(f"Error while saving data to {path}: {e}")

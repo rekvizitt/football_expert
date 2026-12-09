@@ -11,6 +11,7 @@ from telegram.ext import (
 )
 import datetime
 from dotenv import load_dotenv
+from telegram.helpers import escape
 from src.api import FootballExpertApi
 from src.logger import logger
 
@@ -118,23 +119,29 @@ async def generate_match_prediction_response(home_team_name, away_team_name, dat
         "away_win": "✈️"
     }
     
+    # Экранируем названия для HTML parse_mode.
+    home_display = escape(home_team_name)
+    away_display = escape(away_team_name)
+
     # Заголовок сообщения
     response = (
         f"{prediction_emoji} <b>ПРЕДСКАЗАНИЕ МАТЧА</b> {prediction_emoji}\n"
-        f"{team_emoji} <b>{home_team_name}</b> {vs_emoji} <b>{away_team_name}</b>\n\n"
+        f"{team_emoji} <b>{home_display}</b> {vs_emoji} <b>{away_display}</b>\n\n"
     )
     
     # Прогнозы моделей
     response += f"<b>🤖 ПРОГНОЗЫ МОДЕЛЕЙ:</b>\n"
     for model_name, prediction in results["predictions"].items():
-        interpretation = api.predictor.interpret_prediction(prediction, home_team_name, away_team_name)
-        response += f"• <i>{model_name}</i>: {interpretation}\n"
+        interpretation = api.predictor.interpret_prediction(
+            prediction, home_team_name, away_team_name
+        )
+        response += f"• <i>{model_name}</i>: {escape(interpretation)}\n"
     
     # Средние вероятности
     response += f"\n<b>{stats_emoji} ВЕРОЯТНОСТИ ИСХОДОВ:</b>\n"
-    response += f"{result_emoji['home_win']} Победа <b>{home_team_name}</b>: <code>{combined_prediction_proba['home_win']:.1%}</code>\n"
+    response += f"{result_emoji['home_win']} Победа <b>{home_display}</b>: <code>{combined_prediction_proba['home_win']:.1%}</code>\n"
     response += f"{result_emoji['draw']} Ничья: <code>{combined_prediction_proba['draw']:.1%}</code>\n"
-    response += f"{result_emoji['away_win']} Победа <b>{away_team_name}</b>: <code>{combined_prediction_proba['away_win']:.1%}</code>\n"
+    response += f"{result_emoji['away_win']} Победа <b>{away_display}</b>: <code>{combined_prediction_proba['away_win']:.1%}</code>\n"
     
     # Победитель матча
     response += f"\n<b>{winner_emoji} НАИБОЛЕЕ ВЕРОЯТНЫЙ ИСХОД:</b>\n"
@@ -185,7 +192,14 @@ async def predict_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
 
     # Генерируем ответ
-    response = await generate_match_prediction_response(home_team_exists, away_team_exists)
+    try:
+        response = await generate_match_prediction_response(
+            home_team_exists, away_team_exists
+        )
+    except Exception as e:
+        logger.exception("Prediction failed")
+        await update.message.reply_text(f"Не удалось построить прогноз: {e}")
+        return
 
     # Если возникла ошибка при генерации предсказания
     if "Ошибка" in response:
@@ -220,9 +234,16 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             return
 
         # Генерируем ответ
-        response = await generate_match_prediction_response(
-            match["home_team"], match["away_team"], match["date"].date()
-        )
+        try:
+            response = await generate_match_prediction_response(
+                match["home_team"], match["away_team"], match["date"].date()
+            )
+        except Exception as e:
+            logger.exception("Prediction failed")
+            await query.edit_message_text(
+                text=f"Не удалось построить прогноз: {e}"
+            )
+            return
 
         if "Не удалось сгенерировать данные" in response:
             await query.edit_message_text(text=response)

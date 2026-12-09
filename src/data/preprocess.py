@@ -49,6 +49,7 @@ class DataPreprocess:
         self.raw_data_dir = config_manager.raw_data_dir
         self.processed_data_dir = config_manager.processed_dir
         self.predict_season = predict_season or config_manager.predict_season
+        self.extra_leagues = list(config_manager.extra_leagues)
 
         self.raw_match_results_path = Path(self.raw_data_dir) / "match_results.json"
         self.raw_team_stats_path = Path(self.raw_data_dir) / "team_stats.json"
@@ -183,6 +184,25 @@ class DataPreprocess:
         ]
         upcoming_matches = matches.loc[mask, columns].copy()
         upcoming_matches = upcoming_matches.sort_values("date")
+
+        # Еврокубки: оставляем только матчи, где обе команды есть в наших
+        # рейтингах (топ-5). Остальные клубы мы не знаем.
+        if (
+            not self.team_ratings.empty
+            and "league" in upcoming_matches.columns
+            and self.extra_leagues
+        ):
+            known_teams = set(self.team_ratings["team"].dropna())
+            is_extra = upcoming_matches["league"].isin(self.extra_leagues)
+            known_mask = (
+                upcoming_matches["home_team"].isin(known_teams)
+                & upcoming_matches["away_team"].isin(known_teams)
+            )
+            upcoming_matches = upcoming_matches[(~is_extra) | known_mask]
+            logger.info(
+                "European matches filtered to known teams: %s left",
+                int((is_extra & known_mask).sum()),
+            )
 
         self.save_data(upcoming_matches, self.upcoming_matches_path)
         logger.info(

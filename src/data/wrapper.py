@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import soccerdata as sd
 
 from src.config import ConfigManager
+from src.data import league_config  # noqa: F401  (регистрирует еврокубки)
 from src.data.sofifa_reader import SoFIFAReader
 from src.logger import logger
 
@@ -22,11 +23,15 @@ class DataWrapper:
         leagues=None,
         train_seasons=None,
         predict_season=None,
+        extra_leagues=None,
         fetch=False,
     ):
         config_manager = ConfigManager()
 
         self.leagues = list(leagues or config_manager.leagues)
+        self.extra_leagues = list(
+            extra_leagues or config_manager.extra_leagues
+        )
         self.train_seasons = list(train_seasons or config_manager.train_seasons)
         self.predict_season = predict_season or config_manager.predict_season
         # Уникальные сезоны: сначала тренировочные, затем текущий.
@@ -41,11 +46,14 @@ class DataWrapper:
         self.sofifa_profile_dir = config_manager.sofifa_profile_dir
 
         self.fbref = None
+        self.fbref_europe = None
         self.sofifa = None
 
         logger.debug(
-            "DataWrapper: leagues=%s, train_seasons=%s, predict_season=%s",
+            "DataWrapper: leagues=%s, extra_leagues=%s, "
+            "train_seasons=%s, predict_season=%s",
             self.leagues,
+            self.extra_leagues,
             self.train_seasons,
             self.predict_season,
         )
@@ -78,6 +86,18 @@ class DataWrapper:
             )
         return self.fbref
 
+    def _get_fbref_europe(self):
+        if not self.extra_leagues:
+            return None
+        if self.fbref_europe is None:
+            self.fbref_europe = sd.FBref(
+                leagues=self.extra_leagues,
+                seasons=[self.predict_season],
+                data_dir=self.fbref_data_dir,
+                headless=True,
+            )
+        return self.fbref_europe
+
     def _get_sofifa(self):
         if self.sofifa is None:
             self.sofifa = SoFIFAReader(
@@ -99,14 +119,19 @@ class DataWrapper:
     # ------------------------------------------------------------------ #
     # FBref
     # ------------------------------------------------------------------ #
-    def fetch_match_results(self, ttl_hours=8):
+    def fetch_match_results(self, ttl_hours=8, force=False):
         cache_path = Path(self.raw_data_dir) / "match_results.json"
-        if self._cache_is_fresh(cache_path, timedelta(hours=ttl_hours)):
+        if not force and self._cache_is_fresh(cache_path, timedelta(hours=ttl_hours)):
             logger.debug("Using cached match results")
             return
 
         try:
-            match_results = self._get_fbref().read_schedule()
+            frames = [self._get_fbref().read_schedule()]
+            europe = self._get_fbref_europe()
+            if europe is not None:
+                logger.info("Fetching European competitions schedule")
+                frames.append(europe.read_schedule())
+            match_results = pd.concat(frames)
             # Сохраняем league/season/game из индекса в колонки.
             match_results = match_results.reset_index()
             fields_to_drop = [

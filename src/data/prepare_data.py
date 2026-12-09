@@ -3,7 +3,6 @@ import pandas as pd
 from pathlib import Path
 from datetime import datetime
 
-from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from src.config import ConfigManager
@@ -19,13 +18,14 @@ class DataPrepare:
     (последние 5 матчей) считается по всем завершённым матчам до даты.
     """
 
-    def __init__(self, train_seasons=None, predict_season=None):
+    def __init__(self, train_seasons=None, predict_season=None, train_leagues=None):
         config_manager = ConfigManager()
 
         self.train_seasons = [
             str(season) for season in (train_seasons or config_manager.train_seasons)
         ]
         self.predict_season = str(predict_season or config_manager.predict_season)
+        self.train_leagues = list(train_leagues or config_manager.leagues)
 
         self.train_data_dir = config_manager.train_data_dir
         self.processed_data_dir = config_manager.processed_dir
@@ -226,6 +226,8 @@ class DataPrepare:
                 continue
 
             row = {
+                "date": date,
+                "season": season,
                 "home_team": home_team,
                 "away_team": away_team,
                 "result": result,
@@ -247,48 +249,102 @@ class DataPrepare:
             self.train_data.dropna().fillna(0).reset_index(drop=True)
         )
 
-    def encode_categorical_data(self):
-        if self.train_data.empty:
-            return
-        encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
-        encoded = pd.DataFrame(
-            encoder.fit_transform(self.train_data[self.categorical_cols])
-        )
-        encoded.columns = encoder.get_feature_names_out(self.categorical_cols)
-        encoded.index = self.train_data.index
+    def time_based_split(self):
+        """Делит данные по времени: последний train-сезон идёт в test.
 
-        self.train_data = self.train_data.drop(self.categorical_cols, axis=1)
-        self.train_data = pd.concat([self.train_data, encoded], axis=1)
-        self.train_data = self.train_data.reset_index(drop=True)
+        Так мы имитируем реальный сценарий: обучаемся на прошлых сезонах
+        и проверяем на следующем завершённом.
+        """
+        test_season = self.train_seasons[-1]
+        seasons = self.train_data["season"].astype(str)
+        test_mask = seasons == test_season
+
+        if test_mask.all() or not test_mask.any():
+            # Запасной вариант: хронологический split 80/20.
+            dates = pd.to_datetime(self.train_data["date"])
+            cutoff = dates.quantile(0.8)
+            test_mask = dates > cutoff
+            logger.info(
+                "Season split not possible; using chronological split at %s",
+                cutoff,
+            )
+
+        train_raw = self.train_data[~test_mask].reset_index(drop=True)
+        test_raw = self.train_data[test_mask].reset_index(drop=True)
+        logger.info(
+            "Time split: train=%s rows, test=%s rows (test season %s)",
+            len(train_raw),
+            len(test_raw),
+            test_season,
+        )
+        return train_raw, test_raw
+
+    def fit_and_transform(self, train_raw, test_raw):
+        """Обучает encoder/scaler только на train и преобразует оба набора."""
+        drop_columns = ["date", "season", "result"]
+        X_train_raw = train_raw.drop(columns=drop_columns, errors="ignore")
+        X_test_raw = test_raw.drop(columns=drop_columns, errors="ignore")
+        y_train = train_raw["result"].reset_index(drop=True)
+        y_test = test_raw["result"].reset_index(drop=True)
+
+        # One-hot: fit только на train, незнакомые команды в test дают нули.
+        encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+        encoder.fit(X_train_raw[self.categorical_cols])
+        train_encoded = pd.DataFrame(
+            encoder.transform(X_train_raw[self.categorical_cols]),
+            columns=encoder.get_feature_names_out(self.categorical_cols),
+            index=X_train_raw.index,
+        )
+        test_encoded = pd.DataFrame(
+            encoder.transform(X_test_raw[self.categorical_cols]),
+            columns=encoder.get_feature_names_out(self.categorical_cols),
+            index=X_test_raw.index,
+        )
+        X_train = pd.concat(
+            [X_train_raw.drop(columns=self.categorical_cols), train_encoded],
+            axis=1,
+        )
+        X_test = pd.concat(
+            [X_test_raw.drop(columns=self.categorical_cols), test_encoded],
+            axis=1,
+        )
+
+        # StandardScaler: fit только на train.
+        numerical_cols = [
+            column for column in self.numerical_cols if column in X_train.columns
+        ]
+        scaler = StandardScaler()
+        X_train[numerical_cols] = scaler.fit_transform(X_train[numerical_cols])
+        X_test[numerical_cols] = scaler.transform(X_test[numerical_cols])
 
         self.encoder_path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(encoder, self.encoder_path)
-        logger.debug("OneHotEncoder saved to %s", self.encoder_path)
-
-    def normalize_numerical_data(self):
-        if self.train_data.empty:
-            return
-        numerical_cols = [
-            col for col in self.numerical_cols if col in self.train_data.columns
-        ]
-        scaler = StandardScaler()
-        self.train_data[numerical_cols] = scaler.fit_transform(
-            self.train_data[numerical_cols]
-        )
-
-        self.scaler_path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(scaler, self.scaler_path)
-        logger.debug("StandardScaler saved to %s", self.scaler_path)
 
-    def split_train_data(self):
-        if self.train_data.empty:
-            return
-        X = self.train_data.drop("result", axis=1)
-        y = self.train_data["result"]
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=42
-        )
+        self._save_split_info(train_raw, test_raw)
         self.save_train_data(X_train, X_test, y_train, y_test)
+        return X_train, X_test, y_train, y_test
+
+    def _save_split_info(self, train_raw, test_raw):
+        import json
+
+        split_info = {
+            "train_seasons": sorted(
+                train_raw["season"].astype(str).unique().tolist()
+            ),
+            "test_seasons": sorted(
+                test_raw["season"].astype(str).unique().tolist()
+            ),
+            "train_date_min": str(train_raw["date"].min()),
+            "train_date_max": str(train_raw["date"].max()),
+            "test_date_min": str(test_raw["date"].min()),
+            "test_date_max": str(test_raw["date"].max()),
+            "train_rows": len(train_raw),
+            "test_rows": len(test_raw),
+        }
+        path = Path(self.train_data_dir) / "split_info.json"
+        path.write_text(json.dumps(split_info, indent=4, ensure_ascii=False))
+        logger.info("Split info saved to %s: %s", path, split_info)
 
     def save_train_data(self, X_train, X_test, y_train, y_test):
         try:
@@ -304,9 +360,11 @@ class DataPrepare:
         logger.info("Starting train data preparation")
         self.get_train_data()
         self.clean_data()
-        self.normalize_numerical_data()
-        self.encode_categorical_data()
-        self.split_train_data()
+        if self.train_data.empty:
+            logger.error("No training data to prepare")
+            return
+        train_raw, test_raw = self.time_based_split()
+        self.fit_and_transform(train_raw, test_raw)
         logger.info("Train data preparation finished")
 
     # ------------------------------------------------------------------ #

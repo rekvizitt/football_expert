@@ -26,14 +26,18 @@ class FootballExpertApi:
 
     def __init__(self, leagues=None, train_seasons=None, predict_season=None):
         self.config_manager = ConfigManager()
-        self.leagues = list(leagues or self.config_manager.leagues)
+        self.domestic_leagues = list(leagues or self.config_manager.leagues)
+        self.extra_leagues = list(self.config_manager.extra_leagues)
+        # Для отображения в вебе/боте показываем и еврокубки.
+        self.leagues = self.domestic_leagues + self.extra_leagues
         self.train_seasons = list(
             train_seasons or self.config_manager.train_seasons
         )
         self.predict_season = predict_season or self.config_manager.predict_season
 
         self.data_wrapper = DataWrapper(
-            leagues=self.leagues,
+            leagues=self.domestic_leagues,
+            extra_leagues=self.extra_leagues,
             train_seasons=self.train_seasons,
             predict_season=self.predict_season,
         )
@@ -44,7 +48,11 @@ class FootballExpertApi:
             Path(self.processed_data_dir) / "upcoming_matches.json"
         )
         self.upcoming_matches = load_data(self.upcoming_matches_path)
-        self.dp = DataPrepare(self.train_seasons, self.predict_season)
+        self.dp = DataPrepare(
+            self.train_seasons,
+            self.predict_season,
+            train_leagues=self.domestic_leagues,
+        )
         self.trainer = ModelTrainer()
         self.predictor = MatchPredictor()
         self.find_team_name = find_team_name
@@ -61,7 +69,11 @@ class FootballExpertApi:
         self.data_preprocess.run()
         # DataPrepare загружает processed-данные в конструкторе, поэтому
         # после препроцессинга его нужно пересоздать.
-        self.dp = DataPrepare(self.train_seasons, self.predict_season)
+        self.dp = DataPrepare(
+            self.train_seasons,
+            self.predict_season,
+            train_leagues=self.domestic_leagues,
+        )
         self.reload_upcoming_matches()
 
     def prepare_train_data(self):

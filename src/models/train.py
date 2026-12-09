@@ -6,7 +6,7 @@ from sklearn.model_selection import RandomizedSearchCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from xgboost import XGBClassifier
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, log_loss
 from pathlib import Path
 from src.config import ConfigManager
 from src.logger import logger
@@ -94,18 +94,33 @@ class ModelTrainer:
         :param model: Модель для оценки.
         :param X_test: Тестовая выборка признаков.
         :param y_test: Тестовая выборка целевой переменной.
-        :return: Точность, F1-мера, ROC-AUC.
+        :return: Точность, F1-мера, ROC-AUC, log-loss, Brier score.
         """
         try:
             y_pred = model.predict(X_test)
+            y_proba = model.predict_proba(X_test)
             accuracy = accuracy_score(y_test, y_pred)
             f1 = f1_score(y_test, y_pred, average='macro')
-            roc_auc = roc_auc_score(y_test, model.predict_proba(X_test), multi_class='ovr')
-            logger.info(f'Точность: {accuracy:.3f}, F1-мера: {f1:.3f}, ROC-AUC: {roc_auc:.3f}')
-            return accuracy, f1, roc_auc
+            roc_auc = roc_auc_score(y_test, y_proba, multi_class='ovr')
+            logloss = log_loss(y_test, y_proba)
+
+            # Многоклассовый Brier score: среднее квадратов отклонений
+            # предсказанных вероятностей от one-hot фактического класса.
+            classes = list(model.classes_)
+            onehot = np.zeros_like(y_proba)
+            for index, cls in enumerate(classes):
+                onehot[:, index] = (y_test == cls).astype(float)
+            brier = float(np.mean(np.sum((y_proba - onehot) ** 2, axis=1)))
+
+            logger.info(
+                f'Точность: {accuracy:.3f}, F1-мера: {f1:.3f}, '
+                f'ROC-AUC: {roc_auc:.3f}, log-loss: {logloss:.3f}, '
+                f'Brier: {brier:.3f}'
+            )
+            return accuracy, f1, roc_auc, logloss, brier
         except Exception as e:
             logger.error(f'Ошибка оценки модели: {e}')
-            return None, None, None
+            return None, None, None, None, None
 
     def save_model(self, model, model_name):
         """
@@ -168,8 +183,16 @@ class ModelTrainer:
             if model is not None:
                 tuned_model = self.tune_hyperparameters(model_class, X_train, y_train, param_grids[model_name])
                 if tuned_model is not None:
-                    accuracy, f1, roc_auc = self.evaluate_model(tuned_model, X_test, y_test)
-                    metrics = {'accuracy': accuracy, 'f1': f1, 'roc_auc': roc_auc}
+                    accuracy, f1, roc_auc, logloss, brier = self.evaluate_model(
+                        tuned_model, X_test, y_test
+                    )
+                    metrics = {
+                        'accuracy': accuracy,
+                        'f1': f1,
+                        'roc_auc': roc_auc,
+                        'log_loss': logloss,
+                        'brier': brier,
+                    }
                     self.save_metrics(metrics, model_name)
                     self.save_model(tuned_model, model_name)
 

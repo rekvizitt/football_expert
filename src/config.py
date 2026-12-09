@@ -32,6 +32,13 @@ class ConfigManager:
             "ITA-Serie A",
         ]
 
+        # Еврокубки: расписание берём, а статистику/рейтинги — из домашних лиг.
+        self.extra_leagues = [
+            "UEFA-Champions League",
+            "UEFA-Europa League",
+            "UEFA-Conference League",
+        ]
+
         # Завершённые сезоны для обучения модели.
         # Формат soccerdata: "2425" = сезон 2024/25.
         self.train_seasons = ["2425", "2526"]
