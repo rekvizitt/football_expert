@@ -255,6 +255,9 @@ def metrics_page():
                     "roc_auc": metrics.get("roc_auc", 0),
                     "log_loss": metrics.get("log_loss"),
                     "brier": metrics.get("brier"),
+                    "log_loss_raw": metrics.get("log_loss_raw"),
+                    "brier_raw": metrics.get("brier_raw"),
+                    "calibration": metrics.get("calibration"),
                 }
         except FileNotFoundError:
             metrics_data[model] = {"error": "Metrics not found"}
