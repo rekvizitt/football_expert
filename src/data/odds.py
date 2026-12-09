@@ -20,8 +20,17 @@ DIVISIONS = {
     "F1": "FRA-Ligue 1",
 }
 ODDS_URL = "https://www.football-data.co.uk/mmz4281/{season}/{div}.csv"
-ODDS_COLUMNS = ("B365H", "B365D", "B365A")
-FALLBACK_COLUMNS = ("AvgH", "AvgD", "AvgA")
+OPENING_COLUMNS = (
+    ("B365H", "B365D", "B365A"),
+    ("AvgH", "AvgD", "AvgA"),
+    ("BFDH", "BFDD", "BFDA"),
+)
+CLOSING_COLUMNS = (
+    ("B365CH", "B365CD", "B365CA"),
+    ("AvgCH", "AvgCD", "AvgCA"),
+)
+TOTALS_OPENING = ("B365>2.5", "B365<2.5")
+TOTALS_CLOSING = ("B365C>2.5", "B365C<2.5")
 
 
 def _cache_path(season: str) -> Path:
@@ -42,18 +51,43 @@ def _name_mapper():
     return preprocess._map_name
 
 
-def _pick_odds(row) -> Optional[tuple]:
-    for columns in (ODDS_COLUMNS, FALLBACK_COLUMNS):
-        values = []
-        for column in columns:
-            value = row.get(column)
-            if pd.isna(value):
-                values = []
-                break
-            values.append(float(value))
-        if len(values) == 3 and all(value > 1.0 for value in values):
-            return tuple(values)
+def _pick_values(row, columns) -> Optional[tuple]:
+    """Возвращает числа по колонкам или None, если хоть одной нет."""
+    values = []
+    for column in columns:
+        value = row.get(column)
+        if pd.isna(value):
+            return None
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return None
+        if value <= 1.0:
+            return None
+        values.append(value)
+    return tuple(values)
+
+
+def _pick_odds(row, variants) -> Optional[tuple]:
+    for columns in variants:
+        values = _pick_values(row, columns)
+        if values is not None:
+            return values
     return None
+
+
+def market_probabilities(
+    odd_home: float, odd_draw: float, odd_away: float
+) -> Dict[str, float]:
+    """Вероятности рынка без маржи (нормируем обратные коэффициенты)."""
+    inverse = [1 / float(value) for value in (odd_home, odd_draw, odd_away)]
+    total = sum(inverse)
+    return {
+        "home": inverse[0] / total,
+        "draw": inverse[1] / total,
+        "away": inverse[2] / total,
+        "overround": total - 1,
+    }
 
 
 def fetch_season_odds(season: str) -> pd.DataFrame:
@@ -75,9 +109,15 @@ def fetch_season_odds(season: str) -> pd.DataFrame:
             continue
 
         for _, row in frame.iterrows():
-            odds = _pick_odds(row)
+            odds = _pick_odds(row, OPENING_COLUMNS)
             if odds is None:
                 continue
+
+            closing = _pick_odds(row, CLOSING_COLUMNS) or odds
+            totals = _pick_values(row, TOTALS_OPENING) or (None, None)
+            totals_closing = _pick_values(row, TOTALS_CLOSING) or totals
+            actual = row.get("FTR")
+            actual = str(actual).strip() if pd.notna(actual) else None
 
             date = pd.to_datetime(row.get("Date"), dayfirst=True, errors="coerce")
             if pd.isna(date):
@@ -97,6 +137,14 @@ def fetch_season_odds(season: str) -> pd.DataFrame:
                     "odd_home": odds[0],
                     "odd_draw": odds[1],
                     "odd_away": odds[2],
+                    "close_home": closing[0],
+                    "close_draw": closing[1],
+                    "close_away": closing[2],
+                    "over25": totals[0],
+                    "under25": totals[1],
+                    "close_over25": totals_closing[0],
+                    "close_under25": totals_closing[1],
+                    "actual": actual if actual in ("H", "D", "A") else None,
                 }
             )
 
@@ -164,20 +212,17 @@ def odds_for_match(
     odd_home = float(row["odd_home"])
     odd_draw = float(row["odd_draw"])
     odd_away = float(row["odd_away"])
-
-    inverse = [1 / odd_home, 1 / odd_draw, 1 / odd_away]
-    total = sum(inverse)
-    implied = [value / total for value in inverse]
+    market = market_probabilities(odd_home, odd_draw, odd_away)
 
     return {
         "bookmaker": "B365",
         "odd_home": odd_home,
         "odd_draw": odd_draw,
         "odd_away": odd_away,
-        "implied_home": implied[0],
-        "implied_draw": implied[1],
-        "implied_away": implied[2],
-        "overround": total - 1,
+        "implied_home": market["home"],
+        "implied_draw": market["draw"],
+        "implied_away": market["away"],
+        "overround": market["overround"],
     }
 
 

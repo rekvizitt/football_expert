@@ -1,6 +1,7 @@
 import json
 import math
 import os
+from pathlib import Path
 
 import pandas as pd
 from flask import Flask, request, render_template, redirect, url_for
@@ -14,6 +15,7 @@ from src.data.team_clusters import (
     evaluate_k,
     load_cluster_teams,
 )
+from src.config import ConfigManager
 from src.logger import logger
 from src.database.db_manager import DataBaseManager
 
@@ -470,6 +472,52 @@ def clustering_page():
         scores=scores,
         best_k=best_k,
     )
+
+def _sparkline(values, width=600, height=180):
+    """Готовит координаты ломаной для SVG-графика банкролла."""
+    if not values:
+        return None
+    low, high = min(values), max(values)
+    span = (high - low) or 1.0
+    step = width / max(len(values) - 1, 1)
+    points = " ".join(
+        f"{index * step:.1f},{height - (value - low) / span * height:.1f}"
+        for index, value in enumerate(values)
+    )
+    return {"points": points, "low": low, "high": high, "width": width, "height": height}
+
+
+@app.route('/strategy')
+def strategy_page():
+    report_path = (
+        Path(ConfigManager().data_dir)
+        / "backtest"
+        / f"report_{api.predict_season}.json"
+    )
+    try:
+        report = json.loads(report_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        report = None
+
+    chart = None
+    if report:
+        preferred = next(
+            (item for item in report["strategies"] if item["name"] == "Value ≥ 5%"),
+            None,
+        )
+        source = preferred or report["strategies"][0] if report["strategies"] else None
+        if source:
+            chart = _sparkline(source["curve"])
+            chart["name"] = source["name"]
+            chart["start"] = source["curve"][0]
+
+    return render_template(
+        "strategy.html",
+        report=report,
+        chart=chart,
+        season=api.predict_season,
+    )
+
 
 @app.errorhandler(404)
 def not_found(e):

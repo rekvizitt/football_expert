@@ -18,6 +18,7 @@
     ('leagues_page', 'Лиги', 'fa-trophy'),
     ('predict_page', 'Прогноз', 'fa-brain'),
     ('metrics_page', 'Метрики', 'fa-chart-pie'),
+    ('strategy_page', 'Стратегия', 'fa-coins'),
     ('database_page', 'База', 'fa-database'),
     ('help_page', 'Помощь', 'fa-circle-question')
 ] %}
@@ -78,6 +79,7 @@
     <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-slate-500 sm:flex-row">
         <p>&copy; <span id="year"></span> Football Expert</p>
         <div class="flex items-center gap-4">
+            <a href="{{ url_for('strategy_page') }}" class="hover:text-primary">Стратегия</a>
             <a href="{{ url_for('clustering_page') }}" class="hover:text-primary">Кластеризация</a>
             <a href="{{ url_for('help_page') }}" class="hover:text-primary">Помощь</a>
         </div>

@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Стратегия - Football Expert{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <p class="eyebrow">Бэктест</p>
+        <h1 class="section-title mt-1">Стратегия ставок</h1>
+        <p class="mt-2 max-w-2xl text-sm text-slate-600">
+            Виртуальные ставки на завершённом сезоне {{ report.season if report else season }}.
+            Считаем, что было бы, если ставить по вероятностям модели,
+            и сравниваем с коэффициентами букмекера.
+        </p>
+    </div>
+    <a href="{{ url_for('metrics_page') }}" class="btn-secondary">
+        <i class="fas fa-chart-pie text-xs"></i>
+        Метрики моделей
+    </a>
+</div>
+
+{% if not report %}
+    <div class="empty-state mt-8">
+        <p class="text-base font-semibold text-slate-800">Отчёт ещё не собран</p>
+        <p class="mt-2 text-sm text-slate-600">
+            Сначала нужно посчитать вероятности моделей на завершённом сезоне
+            и коэффициенты рынка.
+        </p>
+        <pre class="mt-4 overflow-x-auto rounded-md bg-slate-900 px-4 py-3 text-xs text-slate-100"><code>.venv/bin/python scripts/build_backtest_dataset.py --season {{ season }}
+.venv/bin/python scripts/strategy_report.py --season {{ season }}</code></pre>
+    </div>
+{% else %}
+    {% set bench = report.benchmark %}
+    {% set verdict = report.verdict %}
+
+    <section class="mt-8 border-l-2 {{ 'border-primary bg-primary/5 text-ink' if verdict.edge else 'border-amber-500 bg-amber-50/70 text-amber-900' }} px-5 py-4 text-sm">
+        <p>
+            <strong>{{ 'Edge найден' if verdict.edge else 'Честный вывод' }}:</strong>
+            {{ verdict.text }}
+        </p>
+        <p class="mt-2 text-xs opacity-80">
+            Матчей в тесте: {{ bench.matches }}.
+            Средняя маржа букмекера: {{ "%.1f"|format(bench.overround * 100) }}%.
+            Ставки виртуальные, это не финансовый совет.
+        </p>
+    </section>
+
+    <div class="mt-6 grid gap-4 lg:grid-cols-2">
+        <div class="card card-pad">
+            <h2 class="text-lg font-semibold">Модель против рынка</h2>
+            <p class="mt-1 text-xs text-slate-400">
+                Если log-loss модели выше, она описывает исход хуже, чем
+                букмекерские вероятности без маржи.
+            </p>
+            <div class="mt-4 overflow-x-auto">
+                <table class="table-base">
+                    <thead class="table-head">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Вероятности</th>
+                            <th class="px-3 py-2 text-right">Accuracy</th>
+                            <th class="px-3 py-2 text-right">Log-loss</th>
+                            <th class="px-3 py-2 text-right">Brier</th>
+                            <th class="px-3 py-2 text-right">ECE</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="px-3 py-3 font-semibold">Модель</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.model.accuracy) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.model.log_loss) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.model.brier) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.model.ece) }}</td>
+                        </tr>
+                        <tr class="bg-slate-50">
+                            <td class="px-3 py-3 font-semibold">Рынок</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.market.accuracy) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.market.log_loss) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.market.brier) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bench.market.ece) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">
+                Разница log-loss:
+                <span class="font-semibold {{ 'text-emerald-700' if bench.log_loss_gap < 0 else 'text-rose-700' }}">
+                    {{ "%+.3f"|format(bench.log_loss_gap) }}
+                </span>
+                (плюс — модель хуже рынка).
+                ECE — насколько заявленные вероятности совпадают с частотой.
+            </p>
+        </div>
+
+        <div class="card card-pad">
+            <h2 class="text-lg font-semibold">ROI по величине value</h2>
+            <p class="mt-1 text-xs text-slate-400">
+                Каждый исход матча, сгруппированный по EV модели
+                (вероятность × коэффициент − 1). Если edge есть, ROI должен
+                расти вместе с EV.
+            </p>
+            <div class="mt-4 overflow-x-auto">
+                <table class="table-base">
+                    <thead class="table-head">
+                        <tr>
+                            <th class="px-3 py-2 text-left">EV</th>
+                            <th class="px-3 py-2 text-right">Исходов</th>
+                            <th class="px-3 py-2 text-right">ROI</th>
+                            <th class="px-3 py-2 text-right">Вероятность рынка</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bucket in report.ev_buckets %}
+                            <tr>
+                                <td class="px-3 py-3">{{ bucket.label }}</td>
+                                <td class="px-3 py-3 text-right tabular-nums">{{ bucket.bets }}</td>
+                                <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-700' if bucket.roi > 0 else 'text-rose-700' }}">
+                                    {{ "%+.1f"|format(bucket.roi * 100) }}%
+                                </td>
+                                <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(bucket.market_prob) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-6 card card-pad">
+        <h2 class="text-lg font-semibold">Стратегии</h2>
+        <p class="mt-1 text-xs text-slate-400">
+            Ставка $1 на матч или дробный Келли от банкролла ${{ "%.0f"|format(report.bankroll) }}.
+            95% интервал ROI — бутстрэп по ставкам; если он включает ноль,
+            результат может быть случайностью.
+        </p>
+        <div class="mt-4 overflow-x-auto">
+            <table class="table-base">
+                <thead class="table-head">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Стратегия</th>
+                        <th class="px-3 py-2 text-right">Ставок</th>
+                        <th class="px-3 py-2 text-right">ROI</th>
+                        <th class="px-3 py-2 text-right">95% CI</th>
+                        <th class="px-3 py-2 text-right">CLV</th>
+                        <th class="px-3 py-2 text-right">Банкролл</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in report.strategies %}
+                        <tr>
+                            <td class="px-3 py-3">
+                                <div class="font-semibold text-ink">{{ item.name }}</div>
+                                <div class="text-xs text-slate-500">{{ item.note }}</div>
+                            </td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ item.bets }}</td>
+                            <td class="px-3 py-3 text-right font-semibold tabular-nums {{ 'text-emerald-700' if item.roi > 0 else 'text-rose-700' }}">
+                                {{ "%+.1f"|format(item.roi * 100) }}%
+                            </td>
+                            <td class="px-3 py-3 text-right tabular-nums text-slate-500">
+                                {% if item.roi_ci[0] is not none %}
+                                    {{ "%+.1f"|format(item.roi_ci[0] * 100) }} … {{ "%+.1f"|format(item.roi_ci[1] * 100) }}%
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-3 text-right tabular-nums text-slate-500">
+                                {% if item.clv is not none %}{{ "%+.1f"|format(item.clv * 100) }}%{% else %}—{% endif %}
+                            </td>
+                            <td class="px-3 py-3 text-right tabular-nums">${{ "%.2f"|format(item.final) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if chart %}
+        <div class="mt-6 card card-pad">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 class="text-lg font-semibold">Кривая банкролла</h2>
+                <span class="badge bg-slate-100 text-slate-600">{{ chart.name }}</span>
+            </div>
+            <svg class="mt-4 h-40 w-full" viewBox="0 0 {{ chart.width }} {{ chart.height + 20 }}"
+                 preserveAspectRatio="none" role="img"
+                 aria-label="График банкролла по ходу сезона">
+                <line x1="0" y1="{{ chart.height }}" x2="{{ chart.width }}" y2="{{ chart.height }}"
+                      stroke="#e4e2da" stroke-width="1"></line>
+                <polyline points="{{ chart.points }}" fill="none"
+                          stroke="#0b6b4f" stroke-width="2"
+                          stroke-linejoin="round" stroke-linecap="round"></polyline>
+            </svg>
+            <div class="mt-1 flex justify-between text-xs text-slate-500 tabular-nums">
+                <span>старт ${{ "%.2f"|format(chart.start) }}</span>
+                <span>минимум / максимум: ${{ "%.2f"|format(chart.low) }} … ${{ "%.2f"|format(chart.high) }}</span>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="mt-6 card card-pad">
+        <h2 class="text-lg font-semibold">Где модель сильнее рынка</h2>
+        <p class="mt-1 text-xs text-slate-400">
+            Разница log-loss по лигам. Отрицательная — модель точнее рынка
+            в этой лиге, положительная — хуже.
+        </p>
+        <div class="mt-4 overflow-x-auto">
+            <table class="table-base">
+                <thead class="table-head">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Лига</th>
+                        <th class="px-3 py-2 text-right">Матчей</th>
+                        <th class="px-3 py-2 text-right">Модель</th>
+                        <th class="px-3 py-2 text-right">Рынок</th>
+                        <th class="px-3 py-2 text-right">Разница</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in report.leagues %}
+                        {% set gap = row.model_log_loss - row.market_log_loss %}
+                        <tr>
+                            <td class="px-3 py-3">{{ row.league }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ row.matches }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(row.model_log_loss) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums">{{ "%.3f"|format(row.market_log_loss) }}</td>
+                            <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-700' if gap < 0 else 'text-rose-700' }}">
+                                {{ "%+.3f"|format(gap) }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p class="mt-6 max-w-3xl text-xs text-slate-400">
+        Коэффициенты взяты из Football-Data.co.uk (B365, открытие и закрытие).
+        CLV — насколько наш коэффициент лучше закрывающего: положительный
+        значит, что мы «поймали» линию раньше рынка.
+    </p>
+{% endif %}
+{% endblock %}
