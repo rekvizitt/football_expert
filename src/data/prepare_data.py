@@ -54,6 +54,7 @@ class DataPrepare:
 
         self.categorical_cols = config_manager.categorical_cols
         self.numerical_cols = config_manager.numerical_cols
+        self.leaky_cols = list(getattr(config_manager, "leaky_cols", []))
 
     # ------------------------------------------------------------------ #
     # Индексация
@@ -108,41 +109,50 @@ class DataPrepare:
             return {}
 
         previous_matches = team_matches[team_matches["date"] < date]
-        last_5_matches = previous_matches.tail(5)
 
-        goals_last_5 = 0
-        conceded_goals_last_5 = 0
-        wins = draws = losses = 0
+        def summarize(matches_slice):
+            goals = conceded = wins = draws = losses = 0
+            for _, row in matches_slice.iterrows():
+                if pd.isna(row.get("score")):
+                    continue
+                score_parts = str(row["score"]).split("\u2013")
+                if len(score_parts) != 2:
+                    continue
+                try:
+                    home_score, away_score = int(score_parts[0]), int(score_parts[1])
+                except ValueError:
+                    continue
 
-        for _, row in last_5_matches.iterrows():
-            if pd.isna(row.get("score")):
-                continue
-            score_parts = str(row["score"]).split("\u2013")
-            if len(score_parts) != 2:
-                continue
-            try:
-                home_score, away_score = int(score_parts[0]), int(score_parts[1])
-            except ValueError:
-                continue
-
-            if row["home_team"] == team_name:
-                goals_last_5 += home_score
-                conceded_goals_last_5 += away_score
-                if home_score > away_score:
-                    wins += 1
-                elif home_score == away_score:
-                    draws += 1
+                if row["home_team"] == team_name:
+                    goals += home_score
+                    conceded += away_score
+                    if home_score > away_score:
+                        wins += 1
+                    elif home_score == away_score:
+                        draws += 1
+                    else:
+                        losses += 1
                 else:
-                    losses += 1
-            else:
-                goals_last_5 += away_score
-                conceded_goals_last_5 += home_score
-                if away_score > home_score:
-                    wins += 1
-                elif away_score == home_score:
-                    draws += 1
-                else:
-                    losses += 1
+                    goals += away_score
+                    conceded += home_score
+                    if away_score > home_score:
+                        wins += 1
+                    elif away_score == home_score:
+                        draws += 1
+                    else:
+                        losses += 1
+
+            return {
+                "goals": goals,
+                "conceded": conceded,
+                "wins": wins,
+                "draws": draws,
+                "losses": losses,
+                "points": wins * 3 + draws,
+            }
+
+        last_5 = summarize(previous_matches.tail(5))
+        last_10 = summarize(previous_matches.tail(10))
 
         season_key = (str(season), team_name)
         stats_row = self._stats_by_season_team.get(season_key)
@@ -160,14 +170,23 @@ class DataPrepare:
                 return default
 
         result = {
-            "goals_last_5": goals_last_5,
-            "conceded_goals_last_5": conceded_goals_last_5,
-            "wins_last_5": wins,
-            "draws_last_5": draws,
-            "losses_last_5": losses,
+            # Форма: только матчи до прогнозируемого (без утечки).
+            "goals_last_5": last_5["goals"],
+            "conceded_goals_last_5": last_5["conceded"],
+            "wins_last_5": last_5["wins"],
+            "draws_last_5": last_5["draws"],
+            "losses_last_5": last_5["losses"],
+            "points_last_5": last_5["points"],
+            "goals_last_10": last_10["goals"],
+            "conceded_goals_last_10": last_10["conceded"],
+            "points_last_10": last_10["points"],
+            "goal_diff_last_10": last_10["goals"] - last_10["conceded"],
+            "matches_played": min(len(previous_matches), 10),
+            # Сезонные итоги — только для базы/UI, в признаки не входят.
             "possession": value(stats_row, "Poss_", 0.0),
             "ga_per_90": value(stats_row, "Per 90 Minutes_G+A", 0.0),
             "performance_ga": value(stats_row, "Performance_G+A", 0.0),
+            # Рейтинги состава — предсезонная оценка, утечки нет.
             "attack_rating": value(ratings_row, "attack", 0.0),
             "midfield_rating": value(ratings_row, "midfield", 0.0),
             "defence_rating": value(ratings_row, "defence", 0.0),
@@ -283,7 +302,7 @@ class DataPrepare:
 
     def fit_and_transform(self, train_raw, test_raw):
         """Обучает encoder/scaler только на train и преобразует оба набора."""
-        drop_columns = ["date", "season", "result"]
+        drop_columns = ["date", "season", "result", *self.leaky_cols]
         X_train_raw = train_raw.drop(columns=drop_columns, errors="ignore")
         X_test_raw = test_raw.drop(columns=drop_columns, errors="ignore")
         y_train = train_raw["result"].reset_index(drop=True)
@@ -412,6 +431,11 @@ class DataPrepare:
 
         encoder = self._encoder
         scaler = self._scaler
+
+        match_data_df = match_data_df.drop(
+            columns=[col for col in self.leaky_cols if col in match_data_df.columns],
+            errors="ignore",
+        )
 
         categorical_cols = [
             col for col in match_data_df.columns if col in self.categorical_cols

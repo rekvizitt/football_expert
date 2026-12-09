@@ -74,12 +74,23 @@ class ConfigManager:
             'home_wins_last_5', 'away_wins_last_5',
             'home_draws_last_5', 'away_draws_last_5',
             'home_losses_last_5', 'away_losses_last_5',
-            'home_possession', 'away_possession',
-            'home_ga_per_90', 'away_ga_per_90',
-            'home_performance_ga', 'away_performance_ga',
+            'home_points_last_5', 'away_points_last_5',
+            'home_goals_last_10', 'away_goals_last_10',
+            'home_conceded_goals_last_10', 'away_conceded_goals_last_10',
+            'home_points_last_10', 'away_points_last_10',
+            'home_goal_diff_last_10', 'away_goal_diff_last_10',
+            'home_matches_played', 'away_matches_played',
             'home_attack_rating', 'away_attack_rating',
             'home_midfield_rating', 'away_midfield_rating',
             'home_defence_rating', 'away_defence_rating',
             'home_overall_rating', 'away_overall_rating',
             'home_days_since_last_match', 'away_days_since_last_match',
+        ]
+
+        # Утечка: это итоги всего сезона, включая сам матч и будущие игры.
+        # Оставляем для базы/UI, но модель их не видит.
+        self.leaky_cols = [
+            'home_possession', 'away_possession',
+            'home_ga_per_90', 'away_ga_per_90',
+            'home_performance_ga', 'away_performance_ga',
         ]
