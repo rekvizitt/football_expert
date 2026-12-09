@@ -9,78 +9,66 @@
     </div>
 
     <form id="predictForm" method="post" action="{{ url_for('predict_page') }}"
-          class="card card-pad mt-6 space-y-6">
+          class="card card-pad mt-6 space-y-5">
 
-        <div class="grid gap-5 md:grid-cols-[1fr_auto_1fr] md:items-end">
+        <div class="grid gap-5 md:grid-cols-[1fr_auto_1fr] md:items-start">
             <!-- Home -->
-            <div class="space-y-4">
-                <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <div>
+                <div class="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <span class="badge bg-primary/10 text-primary">Дом</span>
                 </div>
 
-                <div>
-                    <label for="home-league-select" class="mb-1 block text-xs font-medium text-slate-500">Лига</label>
-                    <select id="home-league-select" name="home_league"
-                            class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                        {% for league in leagues %}
-                            <option value="{{ league }}">{{ league_info(league).flag }} {{ league_info(league).country }} · {{ league_info(league).name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div>
-                    <label for="home-team-select" class="mb-1 block text-xs font-medium text-slate-500">Команда</label>
-                    <div class="relative">
-                        <select id="home-team-select" name="home_team"
-                                class="w-full appearance-none rounded-md border border-slate-200 bg-white py-2.5 pl-3 pr-12 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                            <option value="">Выберите команду</option>
-                        </select>
-                        <img id="home-team-icon" src="" alt=""
-                             class="pointer-events-none absolute right-3 top-1/2 hidden h-6 w-6 -translate-y-1/2 object-contain">
+                <label for="home-team-input" class="mb-1 block text-xs font-medium text-slate-500">Команда</label>
+                <div class="team-combobox relative">
+                    <div class="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2.5 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+                        <img data-role="icon" src="" alt="" class="hidden h-6 w-6 shrink-0 object-contain">
+                        <input id="home-team-input" type="text" role="combobox"
+                               aria-autocomplete="list" aria-expanded="false"
+                               class="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+                               placeholder="Начните вводить название" autocomplete="off">
+                        <i class="fas fa-chevron-down text-[10px] text-slate-400"></i>
                     </div>
+                    <input type="hidden" name="home_team">
+                    <div data-role="dropdown" role="listbox"
+                         class="absolute left-0 right-0 z-30 mt-1 hidden max-h-72 overflow-y-auto rounded-md border border-line bg-white py-1 shadow-xl"></div>
                 </div>
+                <p data-role="league" class="mt-1 min-h-[1rem] text-xs text-slate-500"></p>
             </div>
 
             <!-- Swap -->
-            <div class="flex items-center justify-center">
+            <div class="flex items-center justify-center md:mt-16">
                 <button type="button" id="swapButton"
-                        class="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-primary"
+                        class="grid h-10 w-10 place-items-center rounded-md border border-line bg-white text-slate-500 transition hover:border-slate-300 hover:text-primary"
                         title="Поменять команды местами">
                     <i class="fas fa-right-left text-xs"></i>
                 </button>
             </div>
 
             <!-- Away -->
-            <div class="space-y-4">
-                <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <div>
+                <div class="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <span class="badge bg-amber-100 text-amber-700">Гости</span>
                 </div>
 
-                <div>
-                    <label for="away-league-select" class="mb-1 block text-xs font-medium text-slate-500">Лига</label>
-                    <select id="away-league-select" name="away_league"
-                            class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                        {% for league in leagues %}
-                            <option value="{{ league }}">{{ league_info(league).flag }} {{ league_info(league).country }} · {{ league_info(league).name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div>
-                    <label for="away-team-select" class="mb-1 block text-xs font-medium text-slate-500">Команда</label>
-                    <div class="relative">
-                        <select id="away-team-select" name="away_team"
-                                class="w-full appearance-none rounded-md border border-slate-200 bg-white py-2.5 pl-3 pr-12 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                            <option value="">Выберите команду</option>
-                        </select>
-                        <img id="away-team-icon" src="" alt=""
-                             class="pointer-events-none absolute right-3 top-1/2 hidden h-6 w-6 -translate-y-1/2 object-contain">
+                <label for="away-team-input" class="mb-1 block text-xs font-medium text-slate-500">Команда</label>
+                <div class="team-combobox relative">
+                    <div class="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2.5 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+                        <img data-role="icon" src="" alt="" class="hidden h-6 w-6 shrink-0 object-contain">
+                        <input id="away-team-input" type="text" role="combobox"
+                               aria-autocomplete="list" aria-expanded="false"
+                               class="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+                               placeholder="Начните вводить название" autocomplete="off">
+                        <i class="fas fa-chevron-down text-[10px] text-slate-400"></i>
                     </div>
+                    <input type="hidden" name="away_team">
+                    <div data-role="dropdown" role="listbox"
+                         class="absolute left-0 right-0 z-30 mt-1 hidden max-h-72 overflow-y-auto rounded-md border border-line bg-white py-1 shadow-xl"></div>
                 </div>
+                <p data-role="league" class="mt-1 min-h-[1rem] text-xs text-slate-500"></p>
             </div>
         </div>
 
-        <p id="sameTeamHint" class="hidden rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p id="sameTeamHint" class="hidden rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Выберите две разные команды.
         </p>
 
@@ -90,77 +78,238 @@
         </button>
     </form>
 
-    <p class="mt-4 text-center text-xs text-slate-400">
+    <p class="mt-4 text-xs text-slate-400">
+        Можно выбрать команды из разных лиг — прогноз для такой пары гипотетический.
         Прогноз основан на статистических моделях и имеет информационный характер.
     </p>
 </div>
 
 <script>
+(function () {
     const teamsData = {{ teams | tojson }};
+    const leagueMeta = {{ league_meta | tojson }};
+    const iconBase = "{{ url_for('static', filename='icons/') }}";
+    const placeholder = "{{ url_for('static', filename='img/placeholder.svg') }}";
+    const teams = Object.keys(teamsData).sort((a, b) => a.localeCompare(b, "ru"));
 
-    const homeLeague = document.getElementById('home-league-select');
-    const awayLeague = document.getElementById('away-league-select');
-    const homeTeam = document.getElementById('home-team-select');
-    const awayTeam = document.getElementById('away-team-select');
-    const homeIcon = document.getElementById('home-team-icon');
-    const awayIcon = document.getElementById('away-team-icon');
-    const predictButton = document.getElementById('predictButton');
-    const sameTeamHint = document.getElementById('sameTeamHint');
+    const form = document.getElementById("predictForm");
+    const submit = document.getElementById("predictButton");
+    const sameHint = document.getElementById("sameTeamHint");
 
-    function fillTeams(leagueSelect, teamSelect) {
-        const league = leagueSelect.value;
-        teamSelect.innerHTML = '<option value="">Выберите команду</option>';
-        Object.entries(teamsData).forEach(([team, teamLeague]) => {
-            if (teamLeague === league) {
-                const option = document.createElement('option');
-                option.value = team;
-                option.textContent = team;
-                teamSelect.appendChild(option);
-            }
-        });
+    const normalize = (value) =>
+        (value || "").toLowerCase().replace(/ё/g, "е").trim();
+
+    function leagueLabel(code) {
+        const meta = leagueMeta[code];
+        if (!meta) return code || "";
+        return `${meta.flag} ${meta.country} · ${meta.name}`;
     }
 
-    function updateIcon(teamSelect, icon) {
-        if (teamSelect.value) {
-            icon.src = `/static/icons/${encodeURIComponent(teamSelect.value)}.png`;
-            icon.onerror = () => { icon.onerror = null; icon.src = '/static/img/placeholder.svg'; };
-            icon.classList.remove('hidden');
-        } else {
-            icon.classList.add('hidden');
+    function iconUrl(team) {
+        return iconBase + encodeURIComponent(team) + ".png";
+    }
+
+    class TeamPicker {
+        constructor(root, onChange) {
+            this.root = root;
+            this.input = root.querySelector('input[type="text"]');
+            this.hidden = root.querySelector('input[type="hidden"]');
+            this.icon = root.querySelector('[data-role="icon"]');
+            this.dropdown = root.querySelector('[data-role="dropdown"]');
+            this.leagueHint = root.parentElement.querySelector('[data-role="league"]');
+            this.onChange = onChange;
+            this.activeIndex = -1;
+            this.filtered = [];
+            this.bind();
+        }
+
+        bind() {
+            this.input.addEventListener("focus", () => {
+                this.input.select();
+                this.activeIndex = -1;
+                this.open("");
+            });
+
+            this.input.addEventListener("input", () => {
+                this.clearSelection();
+                this.activeIndex = -1;
+                this.open(this.input.value);
+            });
+
+            this.input.addEventListener("keydown", (event) => this.onKeyDown(event));
+
+            this.input.parentElement.addEventListener("click", (event) => {
+                if (event.target !== this.input) this.input.focus();
+            });
+
+            document.addEventListener("click", (event) => {
+                if (!this.root.contains(event.target)) this.close();
+            });
+
+            this.dropdown.addEventListener("mousedown", (event) => {
+                const option = event.target.closest("[data-team]");
+                if (!option) return;
+                event.preventDefault();
+                this.select(option.dataset.team);
+            });
+        }
+
+        get value() {
+            return this.hidden.value;
+        }
+
+        clearSelection() {
+            if (!this.hidden.value) return;
+            this.hidden.value = "";
+            this.icon.classList.add("hidden");
+            this.icon.removeAttribute("src");
+            this.leagueHint.textContent = "";
+            this.onChange();
+        }
+
+        open(query) {
+            this.dropdown.classList.remove("hidden");
+            this.input.setAttribute("aria-expanded", "true");
+            this.render(query);
+        }
+
+        close() {
+            this.dropdown.classList.add("hidden");
+            this.input.setAttribute("aria-expanded", "false");
+            this.activeIndex = -1;
+        }
+
+        render(query) {
+            const needle = normalize(query);
+            this.filtered = teams.filter((team) => {
+                if (!needle) return true;
+                const meta = leagueMeta[teamsData[team]] || {};
+                const haystack = normalize(
+                    `${team} ${meta.country || ""} ${meta.name || ""} ${teamsData[team] || ""}`
+                );
+                return haystack.includes(needle);
+            });
+
+            this.dropdown.replaceChildren();
+
+            if (!this.filtered.length) {
+                const empty = document.createElement("div");
+                empty.className = "px-3 py-6 text-center text-sm text-slate-500";
+                empty.textContent = "Ничего не найдено";
+                this.dropdown.append(empty);
+                return;
+            }
+
+            this.filtered.forEach((team, index) => {
+                const option = document.createElement("button");
+                option.type = "button";
+                option.dataset.team = team;
+                option.setAttribute("role", "option");
+                option.className = "flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-paper";
+                if (index === this.activeIndex) option.classList.add("bg-paper");
+
+                const img = document.createElement("img");
+                img.src = iconUrl(team);
+                img.alt = "";
+                img.loading = "lazy";
+                img.className = "h-6 w-6 shrink-0 object-contain";
+                img.addEventListener("error", () => { img.src = placeholder; }, { once: true });
+
+                const text = document.createElement("span");
+                text.className = "min-w-0 flex-1";
+
+                const name = document.createElement("span");
+                name.className = "block truncate text-sm font-medium text-slate-800";
+                name.textContent = team;
+
+                const league = document.createElement("span");
+                league.className = "block truncate text-[11px] text-slate-500";
+                league.textContent = leagueLabel(teamsData[team]);
+
+                text.append(name, league);
+
+                const check = document.createElement("i");
+                check.className = "fas fa-check text-[10px] text-primary " +
+                    (this.hidden.value === team ? "" : "invisible");
+
+                option.append(img, text, check);
+                this.dropdown.append(option);
+            });
+        }
+
+        move(delta) {
+            if (!this.filtered.length) return;
+            this.activeIndex = (this.activeIndex + delta + this.filtered.length) % this.filtered.length;
+            this.render(this.input.value);
+            const active = this.dropdown.querySelectorAll("[data-team]")[this.activeIndex];
+            if (active) active.scrollIntoView({ block: "nearest" });
+        }
+
+        onKeyDown(event) {
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                if (this.dropdown.classList.contains("hidden")) this.open(this.input.value);
+                this.move(1);
+            } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                this.move(-1);
+            } else if (event.key === "Enter") {
+                if (!this.dropdown.classList.contains("hidden") && this.activeIndex >= 0) {
+                    event.preventDefault();
+                    this.select(this.filtered[this.activeIndex]);
+                }
+            } else if (event.key === "Escape") {
+                this.close();
+            }
+        }
+
+        select(team) {
+            this.hidden.value = team;
+            this.input.value = team;
+            this.input.setSelectionRange(team.length, team.length);
+            this.icon.src = iconUrl(team);
+            this.icon.classList.remove("hidden");
+            this.leagueHint.textContent = leagueLabel(teamsData[team]);
+            this.close();
+            this.onChange();
+        }
+
+        setValue(team) {
+            if (!team) {
+                this.input.value = "";
+                this.clearSelection();
+                return;
+            }
+            this.select(team);
         }
     }
 
-    function refreshState() {
-        updateIcon(homeTeam, homeIcon);
-        updateIcon(awayTeam, awayIcon);
+    const homePicker = new TeamPicker(document.querySelectorAll(".team-combobox")[0], refreshState);
+    const awayPicker = new TeamPicker(document.querySelectorAll(".team-combobox")[1], refreshState);
 
-        const same = homeTeam.value && homeTeam.value === awayTeam.value;
-        sameTeamHint.classList.toggle('hidden', !same);
-        predictButton.disabled = !(homeTeam.value && awayTeam.value) || same;
+    function refreshState() {
+        const home = homePicker.value;
+        const away = awayPicker.value;
+        const same = Boolean(home && away && home === away);
+        sameHint.classList.toggle("hidden", !same);
+        submit.disabled = !(home && away) || same;
     }
 
-    homeLeague.addEventListener('change', () => { fillTeams(homeLeague, homeTeam); refreshState(); });
-    awayLeague.addEventListener('change', () => { fillTeams(awayLeague, awayTeam); refreshState(); });
-    homeTeam.addEventListener('change', refreshState);
-    awayTeam.addEventListener('change', refreshState);
-
-    document.getElementById('swapButton').addEventListener('click', () => {
-        const hLeague = homeLeague.value;
-        const aLeague = awayLeague.value;
-        const hTeam = homeTeam.value;
-        const aTeam = awayTeam.value;
-
-        homeLeague.value = aLeague;
-        awayLeague.value = hLeague;
-        fillTeams(homeLeague, homeTeam);
-        fillTeams(awayLeague, awayTeam);
-        homeTeam.value = aTeam;
-        awayTeam.value = hTeam;
+    document.getElementById("swapButton").addEventListener("click", () => {
+        const home = homePicker.value;
+        const away = awayPicker.value;
+        homePicker.setValue(away);
+        awayPicker.setValue(home);
         refreshState();
     });
 
-    fillTeams(homeLeague, homeTeam);
-    fillTeams(awayLeague, awayTeam);
+    form.addEventListener("submit", (event) => {
+        if (!homePicker.value || !awayPicker.value) {
+            event.preventDefault();
+        }
+    });
+
     refreshState();
+})();
 </script>
 {% endblock %}
