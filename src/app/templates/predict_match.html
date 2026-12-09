@@ -139,7 +139,7 @@
                 <div class="rounded-lg border border-line p-3">
                     <div class="truncate text-xs text-slate-500">{{ row.label }}</div>
                     <div class="mt-1 flex items-baseline gap-2">
-                        <span class="text-2xl font-semibold tabular-nums">{{ row.fair }}</span>
+                        <span class="text-2xl font-semibold tabular-nums">{{ "%.2f"|format(row.fair) }}</span>
                         <span class="text-[11px] text-slate-400">fair</span>
                     </div>
                     <div class="mt-1 text-xs text-slate-500">
