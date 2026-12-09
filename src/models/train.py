@@ -19,6 +19,7 @@ class ModelTrainer:
 
         self.train_data_dir = config_manager.train_data_dir
         self.models_dir = config_manager.models_dir
+        self.validation_models_dir = config_manager.validation_models_dir
         self.metrics_dir = Path(config_manager.metrics_dir)
 
         self.X_train_path = Path(self.train_data_dir) / "X_train.json"
@@ -144,19 +145,21 @@ class ModelTrainer:
             logger.error(f'Ошибка калибровки {type(model).__name__}: {e}')
             return None
 
-    def save_model(self, model, model_name):
-        """
-        Сохранение модели.
-
-        :param model: Модель для сохранения.
-        :param model_name: Имя модели.
-        """
+    def save_model(self, model, model_name, directory=None):
+        """Сохранение модели в основную папку или в validation."""
         try:
-            model_path = self.models_dir / f'{model_name}.pkl'
+            target = Path(directory or self.models_dir)
+            target.mkdir(parents=True, exist_ok=True)
+            model_path = target / f'{model_name}.pkl'
             joblib.dump(model, model_path)
             logger.info(f'Модель {model_name} сохранена в {model_path}')
         except Exception as e:
             logger.error(f'Ошибка сохранения модели: {e}')
+
+    def evaluate_and_save(self, model, model_name, metrics, directory):
+        """Пишет метрики (один раз) и сохраняет модель в нужную папку."""
+        self.save_metrics(metrics, model_name)
+        self.save_model(model, model_name, directory=directory)
 
     def save_metrics(self, metrics, model_name):
         """
@@ -217,6 +220,7 @@ class ModelTrainer:
             calibrated_model = self.calibrate_model(
                 tuned_model, X_train, y_train
             )
+            evaluation_model = calibrated_model or tuned_model
 
             if calibrated_model is not None:
                 c_acc, c_f1, c_roc, c_logloss, c_brier = self.evaluate_model(
@@ -232,8 +236,6 @@ class ModelTrainer:
                     'brier_raw': brier,
                     'calibration': 'sigmoid',
                 }
-                self.save_metrics(metrics, model_name)
-                self.save_model(calibrated_model, model_name)
             else:
                 metrics = {
                     'accuracy': accuracy,
@@ -243,8 +245,51 @@ class ModelTrainer:
                     'brier': brier,
                     'calibration': None,
                 }
-                self.save_metrics(metrics, model_name)
-                self.save_model(tuned_model, model_name)
+
+            # 1. Модель для бэктеста: обучена только на train-сезоне,
+            #    тестовый сезон она не видела.
+            self.evaluate_and_save(
+                evaluation_model,
+                model_name,
+                metrics,
+                self.validation_models_dir,
+            )
+
+            # 2. Боевая модель: те же гиперпараметры, но обучена на всех
+            #    завершённых сезонах. Метрики выше посчитаны на отложенном
+            #    сезоне и к этой модели уже не относятся.
+            X_all = pd.concat([X_train, X_test], ignore_index=True)
+            y_all = np.concatenate([y_train, y_test])
+            final_model = self.train_final_model(
+                model_class, tuned_model, X_all, y_all
+            )
+            if final_model is not None:
+                final_metrics = {
+                    **metrics,
+                    'final_fit': True,
+                    'final_rows': int(len(X_all)),
+                }
+                self.evaluate_and_save(
+                    final_model, model_name, final_metrics, self.models_dir
+                )
+
+    def train_final_model(self, model_class, tuned_model, X_all, y_all):
+        """Переобучает модель с лучшими гиперпараметрами на всех данных."""
+        try:
+            params = tuned_model.get_params()
+            base = model_class(**params)
+            base.fit(X_all, y_all)
+            calibrated = self.calibrate_model(base, X_all, y_all)
+            logger.info(
+                'Финальная модель %s обучена на %s матчах',
+                model_class.__name__,
+                len(X_all),
+            )
+            return calibrated or base
+        except Exception as e:
+            logger.error(f'Ошибка финального обучения: {e}')
+            return None
+
 
 if __name__ == "__main__":
     trainer = ModelTrainer()

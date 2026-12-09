@@ -10,3 +10,4 @@ node_modules/
 # локальный конфиг OpenCode
 opencode.json
 data/backtest/
+.opencode/

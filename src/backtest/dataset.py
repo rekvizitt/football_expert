@@ -59,7 +59,8 @@ def build_dataset(season: str, api=None, limit: int = 0) -> pd.DataFrame:
     if api is None:
         from src.api import FootballExpertApi
 
-        api = FootballExpertApi()
+        # Тестовый сезон не должен быть виден модели.
+        api = FootballExpertApi(validation_models=True)
 
     odds = load_odds(season)
     if odds.empty:

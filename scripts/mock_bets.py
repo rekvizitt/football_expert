@@ -77,7 +77,7 @@ def main():
         return
 
     mapper = build_name_mapper()
-    api = FootballExpertApi()
+    api = FootballExpertApi(validation_models=True)
 
     bankroll = args.bankroll
     rows = []

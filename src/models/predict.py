@@ -8,10 +8,25 @@ from src.logger import logger
 from src.data.prepare_data import DataPrepare
 from src.data.utils import find_team_name
 
+WINNER_LABELS = ("Победа хозяев", "Ничья", "Победа гостей")
+
+
+def winner_from_probabilities(probabilities) -> str:
+    """Победитель — исход с максимальной вероятностью.
+
+    Никаких порогов вроде «0.7» или «разница 15%»: калиброванные
+    вероятности уже упорядочены, задача — взять максимум.
+    """
+    values = [float(value) for value in probabilities]
+    if len(values) != 3:
+        raise ValueError("Ожидается три вероятности: хозяева, ничья, гости")
+    return WINNER_LABELS[max(range(3), key=lambda index: values[index])]
+
+
 class MatchPredictor:
-    def __init__(self):
+    def __init__(self, models_dir=None):
         config_manager = ConfigManager()
-        self.models_dir = config_manager.models_dir
+        self.models_dir = models_dir or config_manager.models_dir
         self.models = {}
         self.load_models()
 
@@ -70,39 +85,9 @@ class MatchPredictor:
             return "Неизвестный результат"
     
     def determine_winner_by_probabilities(self, probabilities: list) -> str:
-        """
-        Определение победителя матча на основе вероятностей.
-        :param probabilities: Список вероятностей [P_home_win, P_draw, P_away_win].
-        :return: Результат матча ("Победа хозяев", "Ничья", "Победа гостей").
-        """
-        p_home, p_draw, p_away = probabilities
+        """Оставляем метод для совместимости: логика в winner_from_probabilities."""
+        return winner_from_probabilities(probabilities)
 
-        # Правило 1: Если вероятность победы одной из команд превышает 70%
-        if p_home >= 0.7:
-            return "Победа хозяев"
-        elif p_away >= 0.7:
-            return "Победа гостей"
-
-        # Правило 2: Если вероятность ничьи превышает 40%
-        if p_draw > 0.4:
-            return "Ничья"
-
-        # Правило 3: Если вероятность победы Home Team превышает вероятность ничьи и Away Team минимум на 15%
-        if p_home - p_draw >= 0.15 and p_home - p_away >= 0.15:
-            return "Победа хозяев"
-
-        # Правило 4: Если вероятность победы Away Team превышает вероятность ничьи и Home Team минимум на 15%
-        if p_away - p_draw >= 0.15 and p_away - p_home >= 0.15:
-            return "Победа гостей"
-
-        # Правило 5: Если разница между вероятностью победы Home Team и Away Team составляет менее 10%,
-        # но вероятность ничьи меньше 30%, выбирается команда с большей вероятностью победы
-        if abs(p_home - p_away) < 0.1 and p_draw < 0.3:
-            return "Победа хозяев" if p_home > p_away else "Победа гостей"
-
-        # По умолчанию: Ничья
-        return "Ничья"
-            
     def predict_and_determine_winner(self, encoded_match_data: dict) -> dict:
         """
         Предсказать результат матча и определить победителя на основе вероятностей.

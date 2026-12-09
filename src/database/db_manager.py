@@ -11,7 +11,6 @@ from src.config import ConfigManager
 from src.logger import logger
 import src.data.utils as utils
 from src.data.prepare_data import DataPrepare
-from src.database.genetic_algorithm import GeneticDataSorter 
 from src.database.clustering import KMeansClustering
 from contextlib import contextmanager
 from datetime import datetime
@@ -23,7 +22,6 @@ class DataBaseManager:
         self.db_path = db_path
         self._initialize_db()
         self.dp = DataPrepare()
-        self.genetic_sorter = GeneticDataSorter()
         self.clustering = None
    
     @contextmanager
@@ -337,7 +335,6 @@ class DataBaseManager:
 
                 all_rows = [dict(row) for row in cursor.fetchall()]
                 
-                # Фильтрация через GDS
                 filtered_data = all_rows
                 if filter_column and filter_value:
                     if filter_strict:
@@ -350,16 +347,8 @@ class DataBaseManager:
                             item for item in filtered_data
                             if str(filter_value).lower() in str(item.get(filter_column, '')).lower()
                         ]
-                # Сортировка через GDS
                 sorted_data = filtered_data
-                
-                def example_target_func(item: dict) -> float:
-                    score = 0.0
-                    for col in item:
-                        if isinstance(item[col], (int, float)):
-                            score += item[col] or 0
-                    return score
-                
+
                 if sort_column:
                     col_type = next((col['type'].lower() for col in columns if col['name'] == sort_column), None)
                     
@@ -372,15 +361,24 @@ class DataBaseManager:
                             reverse=reverse_sort
                         )
                     else:
-                        # Для числовых — через GDS
-                        sorted_data = self.genetic_sorter.filter_and_sort(
-                            data=filtered_data,
-                            target_func=example_target_func,
-                            columns=[sort_column],
-                            weights=[1.0]
+                        # Числа сортируем напрямую: алгоритм тут не нужен,
+                        # а случайный перебор давал нестабильный порядок.
+                        reverse_sort = (sort_order == 'desc')
+
+                        def numeric_key(item):
+                            value = item.get(sort_column)
+                            if value is None or value == '':
+                                return float('-inf')
+                            try:
+                                return float(value)
+                            except (TypeError, ValueError):
+                                return float('-inf')
+
+                        sorted_data = sorted(
+                            filtered_data,
+                            key=numeric_key,
+                            reverse=reverse_sort,
                         )
-                        if sort_order == 'asc':
-                            sorted_data.reverse()
 
                 # Пагинация
                 total_records = len(sorted_data)

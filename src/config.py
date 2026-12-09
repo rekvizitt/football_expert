@@ -7,6 +7,9 @@ class ConfigManager:
         self.project_root = Path(__file__).resolve().parent.parent
         self.data_dir = self.project_root / 'data'
         self.models_dir = self.data_dir / 'models'
+        # Модели, обученные только на train-сезоне. Их использует бэктест,
+        # чтобы тестовый сезон оставался невидимым.
+        self.validation_models_dir = self.models_dir / 'validation'
         self.metrics_dir = self.data_dir / 'metrics'
         self.raw_data_dir = self.data_dir / 'raw'
         self.processed_dir = self.data_dir / 'processed'
@@ -16,6 +19,7 @@ class ConfigManager:
 
         # Создание директорий, если они не существуют
         self.models_dir.mkdir(parents=True, exist_ok=True)
+        self.validation_models_dir.mkdir(parents=True, exist_ok=True)
         self.metrics_dir.mkdir(parents=True, exist_ok=True)
         self.raw_data_dir.mkdir(parents=True, exist_ok=True)
         self.processed_dir.mkdir(parents=True, exist_ok=True)

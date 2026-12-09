@@ -24,7 +24,13 @@ class FootballExpertApi:
     ``prepare_train_data`` / ``train_models``.
     """
 
-    def __init__(self, leagues=None, train_seasons=None, predict_season=None):
+    def __init__(
+        self,
+        leagues=None,
+        train_seasons=None,
+        predict_season=None,
+        validation_models=False,
+    ):
         self.config_manager = ConfigManager()
         self.domestic_leagues = list(leagues or self.config_manager.leagues)
         self.extra_leagues = list(self.config_manager.extra_leagues)
@@ -54,7 +60,20 @@ class FootballExpertApi:
             train_leagues=self.domestic_leagues,
         )
         self.trainer = ModelTrainer()
-        self.predictor = MatchPredictor()
+        # Бэктест обязан видеть только модели, не знакомые с тестовым
+        # сезоном. Для прогнозов берём дообученные на всех данных.
+        models_dir = None
+        if validation_models:
+            candidate = self.config_manager.validation_models_dir
+            if candidate.exists() and any(candidate.glob("*.pkl")):
+                models_dir = candidate
+            else:
+                logger.warning(
+                    "Нет валидационных моделей в %s — бэктест возьмёт "
+                    "основные (тестовый сезон может быть им знаком)",
+                    candidate,
+                )
+        self.predictor = MatchPredictor(models_dir=models_dir)
         self.find_team_name = find_team_name
         self.create_team_names_list = create_team_names_list
         self.create_team_league_dict = create_team_league_dict
