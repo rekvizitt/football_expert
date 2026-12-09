@@ -20,6 +20,7 @@ from telegram.helpers import escape
 
 from src.api import FootballExpertApi
 from src.app.league_meta import league_info
+from src.data.odds import fair_odds, odds_for_match
 from src.logger import logger
 
 api = FootballExpertApi()
@@ -280,6 +281,11 @@ async def format_prediction(home_team: str, away_team: str, date=None) -> str:
                 scheduled = True
 
     match_date = pd.to_datetime(date).date() if date else datetime.date.today()
+    if not scheduled:
+        # Пары нет в календаре: берём их последний завершённый матч,
+        # иначе у коэффициентов и формы будет «сегодня».
+        fallback = api.get_match_date_or_today(home_team, away_team)
+        match_date = pd.to_datetime(fallback).date()
     try:
         match_result = api.get_match_data(home_team, away_team, match_date)
     except Exception as e:
@@ -360,8 +366,48 @@ async def format_prediction(home_team: str, away_team: str, date=None) -> str:
         ),
         "<i>Счёт считается по последним 5 матчам и может отличаться от исхода.</i>",
         "",
-        "🤖 <b>Модели:</b>",
     ]
+
+    market = odds_for_match(
+        home_team, away_team, match_date, season=api.predict_season
+    )
+    fair = [
+        fair_odds(p_home),
+        fair_odds(p_draw),
+        fair_odds(p_away),
+    ]
+    home_played = int(match_data["home_matches_played"].iloc[0])
+    away_played = int(match_data["away_matches_played"].iloc[0])
+    low_history = min(home_played, away_played) < 3
+
+    lines.append("💰 <b>Справедливые коэффициенты</b> (1 / вероятность)")
+    lines.append(
+        f"  🏠 <b>{fair[0]}</b> · 🤝 <b>{fair[1]}</b> · ✈️ <b>{fair[2]}</b>"
+    )
+    if market:
+        lines.append(
+            f"  🏦 {market['bookmaker']}: {market['odd_home']} / "
+            f"{market['odd_draw']} / {market['odd_away']} "
+            f"(маржа {market['overround'] * 100:.1f}%)"
+        )
+        if not low_history:
+            outcomes = [
+                ("Победа " + home_team, p_home, market["odd_home"]),
+                ("Ничья", p_draw, market["odd_draw"]),
+                ("Победа " + away_team, p_away, market["odd_away"]),
+            ]
+            best = max(outcomes, key=lambda item: item[1] * item[2])
+            ev = best[1] * best[2] - 1
+            lines.append(
+                f"  value: {escape(best[0])} {ev * 100:+.1f}%"
+            )
+    if low_history:
+        lines.append(
+            "<i>У одной из команд меньше 3 матчей в топ-5 — "
+            "коэффициенты и value ненадёжны.</i>"
+        )
+
+    lines.extend(["", "🤖 <b>Модели:</b>"])
     for model_name, prediction in results["predictions"].items():
         verdict = api.predictor.interpret_prediction(
             prediction, home_team, away_team

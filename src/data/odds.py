@@ -123,7 +123,11 @@ def load_odds(season: Optional[str] = None) -> pd.DataFrame:
     """Читает кэш коэффициентов; пустой DataFrame, если кэша нет."""
     config = ConfigManager()
     season = str(season or config.predict_season)
-    frame = load_data(_cache_path(season))
+    path = _cache_path(season)
+    if not path.exists():
+        return pd.DataFrame()
+
+    frame = load_data(path)
     if frame.empty:
         return frame
 
