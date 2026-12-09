@@ -32,25 +32,25 @@
                 <p class="mt-4 text-sm text-red-600">{{ data.error }}</p>
             {% else %}
                 <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                    <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="rounded-md bg-slate-50 p-3">
                         <dt class="text-xs text-slate-500">Accuracy</dt>
                         <dd class="mt-1 text-lg font-bold text-slate-900">{{ "%.3f"|format(data.accuracy) }}</dd>
                     </div>
-                    <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="rounded-md bg-slate-50 p-3">
                         <dt class="text-xs text-slate-500">F1 (macro)</dt>
                         <dd class="mt-1 text-lg font-bold text-slate-900">{{ "%.3f"|format(data.f1_score) }}</dd>
                     </div>
-                    <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="rounded-md bg-slate-50 p-3">
                         <dt class="text-xs text-slate-500">ROC-AUC</dt>
                         <dd class="mt-1 text-lg font-bold text-slate-900">{{ "%.3f"|format(data.roc_auc) }}</dd>
                     </div>
-                    <div class="rounded-xl bg-slate-50 p-3">
+                    <div class="rounded-md bg-slate-50 p-3">
                         <dt class="text-xs text-slate-500">Log-loss</dt>
                         <dd class="mt-1 text-lg font-bold text-slate-900">
                             {{ "%.3f"|format(data.log_loss) if data.log_loss is not none else "—" }}
                         </dd>
                     </div>
-                    <div class="rounded-xl bg-slate-50 p-3 col-span-2">
+                    <div class="rounded-md bg-slate-50 p-3 col-span-2">
                         <dt class="text-xs text-slate-500">Brier score</dt>
                         <dd class="mt-1 text-lg font-bold text-slate-900">
                             {{ "%.3f"|format(data.brier) if data.brier is not none else "—" }}
@@ -94,7 +94,7 @@
     </div>
 </div>
 
-<div class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+<div class="mt-6 rounded-lg border border-line bg-white p-5 text-sm text-slate-600">
     <h3 class="font-semibold text-slate-900">Как читать метрики</h3>
     <ul class="mt-3 space-y-2">
         <li><strong>Accuracy</strong> — доля угаданных исходов. Для трёх исходов «случайно» ≈ 33%.</li>

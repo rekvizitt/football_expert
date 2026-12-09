@@ -18,7 +18,7 @@
     <div class="min-w-[220px] flex-1">
         <label for="league" class="mb-1 block text-xs font-medium text-slate-500">Лига</label>
         <select id="league" name="league"
-                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
             <option value="">Все турниры</option>
             {% for league in leagues %}
                 <option value="{{ league }}" {{ 'selected' if league == selected_league else '' }}>
@@ -31,7 +31,7 @@
     <div class="min-w-[150px]">
         <label for="days" class="mb-1 block text-xs font-medium text-slate-500">Период</label>
         <select id="days" name="days"
-                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
             <option value="">Все</option>
             <option value="7" {{ 'selected' if days == '7' else '' }}>7 дней</option>
             <option value="14" {{ 'selected' if days == '14' else '' }}>14 дней</option>

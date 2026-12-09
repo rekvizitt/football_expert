@@ -26,11 +26,11 @@
     <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 flex-1 items-center gap-2">
             {{ team_logo(match.home_team) }}
-            <span class="truncate font-medium">{{ match.home_team }}</span>
+            <span class="line-clamp-2 text-sm font-medium leading-snug">{{ match.home_team }}</span>
         </div>
         <span class="text-xs font-semibold uppercase text-slate-400">vs</span>
         <div class="flex min-w-0 flex-1 items-center justify-end gap-2 text-right">
-            <span class="truncate font-medium">{{ match.away_team }}</span>
+            <span class="line-clamp-2 text-sm font-medium leading-snug">{{ match.away_team }}</span>
             {{ team_logo(match.away_team) }}
         </div>
     </div>

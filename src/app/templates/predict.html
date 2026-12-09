@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="mx-auto max-w-3xl">
-    <div class="text-center">
+    <div>
         <h1 class="section-title">Прогноз матча</h1>
         <p class="section-subtitle">Выберите две команды — покажем вероятности и счёт</p>
     </div>
@@ -21,7 +21,7 @@
                 <div>
                     <label for="home-league-select" class="mb-1 block text-xs font-medium text-slate-500">Лига</label>
                     <select id="home-league-select" name="home_league"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                            class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                         {% for league in leagues %}
                             <option value="{{ league }}">{{ league_info(league).flag }} {{ league_info(league).country }} · {{ league_info(league).name }}</option>
                         {% endfor %}
@@ -32,7 +32,7 @@
                     <label for="home-team-select" class="mb-1 block text-xs font-medium text-slate-500">Команда</label>
                     <div class="relative">
                         <select id="home-team-select" name="home_team"
-                                class="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-3 pr-12 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                                class="w-full appearance-none rounded-md border border-slate-200 bg-white py-2.5 pl-3 pr-12 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                             <option value="">Выберите команду</option>
                         </select>
                         <img id="home-team-icon" src="" alt=""
@@ -59,7 +59,7 @@
                 <div>
                     <label for="away-league-select" class="mb-1 block text-xs font-medium text-slate-500">Лига</label>
                     <select id="away-league-select" name="away_league"
-                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                            class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                         {% for league in leagues %}
                             <option value="{{ league }}">{{ league_info(league).flag }} {{ league_info(league).country }} · {{ league_info(league).name }}</option>
                         {% endfor %}
@@ -70,7 +70,7 @@
                     <label for="away-team-select" class="mb-1 block text-xs font-medium text-slate-500">Команда</label>
                     <div class="relative">
                         <select id="away-team-select" name="away_team"
-                                class="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-3 pr-12 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                                class="w-full appearance-none rounded-md border border-slate-200 bg-white py-2.5 pl-3 pr-12 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                             <option value="">Выберите команду</option>
                         </select>
                         <img id="away-team-icon" src="" alt=""
@@ -80,7 +80,7 @@
             </div>
         </div>
 
-        <p id="sameTeamHint" class="hidden rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p id="sameTeamHint" class="hidden rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Выберите две разные команды.
         </p>
 

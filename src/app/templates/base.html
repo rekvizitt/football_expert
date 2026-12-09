@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+<body class="flex min-h-screen flex-col bg-paper text-ink">
 
 {% set nav_items = [
     ('index', 'Главная', 'fa-house'),
@@ -23,10 +23,10 @@
 ] %}
 {% set active = request.endpoint %}
 
-<header class="sticky top-0 z-50 border-b border-slate-200 bg-white/90 backdrop-blur">
+<header class="sticky top-0 z-50 border-b border-line bg-paper/90 backdrop-blur">
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-        <a href="{{ url_for('index') }}" class="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <span class="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+        <a href="{{ url_for('index') }}" class="flex items-center gap-2 text-lg font-bold text-ink">
+            <span class="grid h-8 w-8 place-items-center rounded-md bg-primary text-white">
                 <i class="fas fa-futbol"></i>
             </span>
             <span>Football<span class="text-primary">Expert</span></span>
@@ -46,13 +46,13 @@
         </nav>
 
         <button id="mobileMenuBtn"
-                class="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden"
+                class="grid h-10 w-10 place-items-center rounded-md text-slate-600 hover:bg-slate-100 md:hidden"
                 aria-label="Открыть меню">
             <i class="fas fa-bars"></i>
         </button>
     </div>
 
-    <nav id="mobileNav" class="hidden border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+    <nav id="mobileNav" class="hidden border-t border-line bg-paper px-4 py-3 md:hidden">
         <div class="flex flex-col gap-1">
             {% for key, label, icon in nav_items %}
                 {% set is_active = active == key
@@ -74,7 +74,7 @@
     </div>
 </main>
 
-<footer class="border-t border-slate-200 bg-white">
+<footer class="border-t border-line bg-transparent">
     <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-slate-500 sm:flex-row">
         <p>&copy; <span id="year"></span> Football Expert</p>
         <div class="flex items-center gap-4">

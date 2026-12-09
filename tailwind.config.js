@@ -8,15 +8,17 @@ module.exports = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#0d9488",
-          light: "#14b8a6",
-          dark: "#0f766e",
+          DEFAULT: "#0b6b4f",
+          light: "#0f8a66",
+          dark: "#07523c",
         },
         secondary: {
-          DEFAULT: "#f59e0b",
-          dark: "#b45309",
+          DEFAULT: "#b45309",
+          dark: "#92400e",
         },
-        ink: "#0f172a",
+        ink: "#14181f",
+        paper: "#f6f5f1",
+        line: "#e4e2da",
       },
       fontFamily: {
         sans: [
@@ -29,12 +31,14 @@ module.exports = {
           "Arial",
           "sans-serif",
         ],
+        display: ["Lora", "Georgia", "Times New Roman", "serif"],
       },
       boxShadow: {
-        card: "0 10px 30px -12px rgba(15, 23, 42, 0.18)",
+        card: "0 1px 2px rgba(20, 24, 31, 0.06)",
       },
       borderRadius: {
-        "2xl": "1rem",
+        "2xl": "0.5rem",
+        "3xl": "0.75rem",
       },
     },
   },

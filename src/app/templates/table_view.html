@@ -28,7 +28,7 @@
             <div>
                 <label for="sort_column" class="mb-1 block text-xs font-medium text-slate-500">Сортировать по</label>
                 <select name="sort" id="sort_column"
-                        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                     <option value="">Без сортировки</option>
                     {% for column in columns %}
                         <option value="{{ column.name }}" {% if sort_column == column.name %}selected{% endif %}>
@@ -41,7 +41,7 @@
             <div>
                 <label for="order" class="mb-1 block text-xs font-medium text-slate-500">Порядок</label>
                 <select name="order" id="order"
-                        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                     <option value="asc" {% if sort_order == 'asc' %}selected{% endif %}>По возрастанию</option>
                     <option value="desc" {% if sort_order == 'desc' %}selected{% endif %}>По убыванию</option>
                 </select>
@@ -50,7 +50,7 @@
             <div>
                 <label for="filter_col" class="mb-1 block text-xs font-medium text-slate-500">Фильтр по колонке</label>
                 <select name="filter_col" id="filter_col"
-                        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                     <option value="">Без фильтра</option>
                     {% for column in columns %}
                         <option value="{{ column.name }}" {% if filter_column == column.name %}selected{% endif %}>
@@ -64,7 +64,7 @@
                 <label for="filter_val" class="mb-1 block text-xs font-medium text-slate-500">Значение</label>
                 <input type="text" name="filter_val" id="filter_val" placeholder="Например: Liverpool"
                        value="{{ filter_value if filter_value else '' }}"
-                       class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                       class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
             </div>
 
             <div class="flex items-end gap-2">

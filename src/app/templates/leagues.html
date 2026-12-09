@@ -6,7 +6,7 @@
 <div class="card card-pad flex flex-col gap-4">
     <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
-            <span class="grid h-11 w-11 place-items-center rounded-2xl bg-slate-100 text-xl">
+            <span class="grid h-11 w-11 place-items-center rounded-md border border-line bg-paper text-xl">
                 {{ info.flag }}
             </span>
             <div>
@@ -14,16 +14,17 @@
                 <h2 class="text-lg font-semibold">{{ info.name }}</h2>
             </div>
         </div>
-        <span class="badge bg-primary/10 text-primary">{{ count }} матчей</span>
+        <span class="badge bg-slate-100 text-slate-600">{{ count }} матчей</span>
     </div>
 
     {% if count %}
-        <a href="{{ url_for('league_matches_page', league=league) }}" class="btn-primary w-full">
+        <a href="{{ url_for('league_matches_page', league=league) }}"
+           class="group mt-1 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary-dark">
             Смотреть матчи
-            <i class="fas fa-arrow-right text-xs"></i>
+            <i class="fas fa-arrow-right text-[10px] transition group-hover:translate-x-0.5"></i>
         </a>
     {% else %}
-        <button class="btn-secondary w-full" disabled>Пока нет матчей</button>
+        <span class="mt-1 text-sm text-slate-400">Пока нет матчей</span>
     {% endif %}
 </div>
 {%- endmacro %}
@@ -41,7 +42,7 @@
 </div>
 
 <section class="mt-8">
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Домашние лиги</h2>
+    <h2 class="eyebrow">Домашние лиги</h2>
     <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {% for league in domestic_leagues %}
             {{ league_card(league, league_counts.get(league, 0)) }}
@@ -50,7 +51,7 @@
 </section>
 
 <section class="mt-10">
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Еврокубки</h2>
+    <h2 class="eyebrow">Еврокубки</h2>
     <p class="mt-1 text-xs text-slate-400">
         Показываем только матчи, где обе команды есть в топ-5 лигах.
     </p>

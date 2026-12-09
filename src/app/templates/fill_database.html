@@ -16,7 +16,7 @@
             <div>
                 <label for="data_type" class="mb-1 block text-xs font-medium text-slate-500">Формат</label>
                 <select id="data_type" name="data_type" required
-                        class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
                     <option value="">Выберите формат</option>
                     <option value="json">JSON</option>
                     <option value="csv">CSV</option>
@@ -26,7 +26,7 @@
             <div>
                 <label for="data_content" class="mb-1 block text-xs font-medium text-slate-500">Данные</label>
                 <textarea id="data_content" name="data_content" rows="12" required
-                          class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-mono text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                          class="w-full rounded-md border border-slate-200 bg-white px-3 py-2.5 font-mono text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                           placeholder="Вставьте данные в выбранном формате"></textarea>
             </div>
 
@@ -45,7 +45,7 @@
 
     <div class="card card-pad mt-6">
         <div class="flex items-start gap-3">
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-600">
                 <i class="fas fa-circle-info"></i>
             </span>
             <div class="min-w-0">
@@ -63,7 +63,7 @@
                     <i class="fas fa-code text-[10px]"></i>
                     JSON
                 </p>
-                <pre class="overflow-x-auto rounded-xl bg-slate-900 p-4 text-xs leading-relaxed text-emerald-300"><code>{
+                <pre class="overflow-x-auto rounded-md bg-slate-900 p-4 text-xs leading-relaxed text-emerald-300"><code>{
   "matches": [
     {"home_team": "Liverpool", "away_team": "Leeds"},
     {"home_team": "Bayern", "away_team": "Dortmund"}
@@ -76,7 +76,7 @@
                     <i class="fas fa-table text-[10px]"></i>
                     CSV
                 </p>
-                <pre class="overflow-x-auto rounded-xl bg-slate-900 p-4 text-xs leading-relaxed text-emerald-300"><code>matches
+                <pre class="overflow-x-auto rounded-md bg-slate-900 p-4 text-xs leading-relaxed text-emerald-300"><code>matches
 home_team,away_team
 Liverpool,Leeds
 Bayern,Dortmund</code></pre>

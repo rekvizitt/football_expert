@@ -19,7 +19,7 @@
         {% for icon, title, text, endpoint in features %}
             <a href="{{ url_for(endpoint) }}" class="card card-pad group transition hover:border-primary/40 hover:shadow-lg">
                 <div class="flex items-start gap-3">
-                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
                         <i class="fas {{ icon }}"></i>
                     </span>
                     <div>
