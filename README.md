@@ -6,6 +6,8 @@
 
 </div>
 
+![Главная страница Football Expert](docs/screenshots/01-home-desktop.png)
+
 ---
 
 ## О проекте
