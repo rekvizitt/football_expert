@@ -5,9 +5,7 @@ from src.api import FootballExpertApi
 from src.logger import logger
 from src.database.db_manager import DataBaseManager
 
-leagues = ["ENG-Premier League", "ESP-La Liga", "FRA-Ligue 1", "GER-Bundesliga", "ITA-Serie A"]
-seasons = ["2425"]
-api = FootballExpertApi(leagues, seasons)
+api = FootballExpertApi()
 
 app = Flask(__name__)
 database = DataBaseManager()
@@ -77,8 +75,8 @@ def predict_match_page(home_team, away_team):
         winner = results["winner"]
 
         # Calculate Poisson probabilities for exact score
-        home_team_avg_goals = match_data['home_xg_last_5'].iloc[0]  
-        away_team_avg_goals = match_data['away_xg_last_5'].iloc[0]
+        home_team_avg_goals = match_data['home_goals_last_5'].iloc[0] / 5
+        away_team_avg_goals = match_data['away_goals_last_5'].iloc[0] / 5
         poisson_probabilities = api.predictor.poisson_distribution(home_team_avg_goals, away_team_avg_goals)
 
         top_scores = sorted(poisson_probabilities.items(), key=lambda x: x[1], reverse=True)[:5]

@@ -72,7 +72,14 @@ class ModelTrainer:
         :return: Лучшая модель после настройки.
         """
         try:
-            random_search = RandomizedSearchCV(model_class(), param_grid, cv=5, scoring='f1_macro', n_jobs=-1, n_iter=10)
+            random_search = RandomizedSearchCV(
+                model_class(),
+                param_grid,
+                cv=3,
+                scoring="f1_macro",
+                n_jobs=-1,
+                n_iter=5,
+            )
             random_search.fit(X_train, y_train)
             logger.debug(f'Гиперпараметры настроены для {model_class.__name__}. Лучшие параметры: {random_search.best_params_}')
             return random_search.best_estimator_

@@ -56,20 +56,22 @@ class LogManager:
 def log_setup(log_to_console=True):
     config_manager = ConfigManager()
     logging_level = config_manager.logging_level
-    
+
     logger = logging.getLogger("fexp_logger")
-    if logger.hasHandlers():
-        return logger
-    
+    # Не полагаемся на hasHandlers(): root-логгер может быть настроен
+    # сторонней библиотекой (например, soccerdata), и тогда наши файловые
+    # обработчики не добавятся. Настраиваем логгер явно.
+    logger.propagate = False
+
     root_dir = Path(__file__).resolve().parent.parent
     temp_log_dir = root_dir / "logs"
     temp_log_dir.mkdir(exist_ok=True)
-    
+
     log_manager = LogManager()
     log_manager.setup_logging(
         level=logging_level, log_to_console=log_to_console, log_path=temp_log_dir
     )
-    
+
     return logger
 
 logger = log_setup()

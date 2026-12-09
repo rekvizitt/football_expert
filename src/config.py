@@ -1,5 +1,6 @@
 from pathlib import Path
 
+
 class ConfigManager:
     def __init__(self):
         # Определение базовых путей
@@ -22,28 +23,56 @@ class ConfigManager:
         self.fbref_data_dir.mkdir(parents=True, exist_ok=True)
         self.sofifa_data_dir.mkdir(parents=True, exist_ok=True)
 
+        # Лиги, с которыми работает проект
+        self.leagues = [
+            "ENG-Premier League",
+            "ESP-La Liga",
+            "FRA-Ligue 1",
+            "GER-Bundesliga",
+            "ITA-Serie A",
+        ]
+
+        # Завершённые сезоны для обучения модели.
+        # Формат soccerdata: "2425" = сезон 2024/25.
+        self.train_seasons = ["2425", "2526"]
+
+        # Сезон, для которого строятся прогнозы на предстоящие матчи.
+        self.predict_season = "2627"
+
+        # Какое издание SoFIFA соответствует какому сезону.
+        # FC25 — сезон 2024/25, FC26 — 2025/26, FC27 — 2026/27.
+        self.sofifa_editions = {
+            "2425": "FC25",
+            "2526": "FC26",
+            "2627": "FC27",
+        }
+
+        # Профиль Chrome для SoFIFA. Нужен, чтобы Cloudflare решался один раз,
+        # а cookies переиспользовались между запусками.
+        self.sofifa_profile_dir = (
+            Path.home() / '.cache' / 'football_expert' / 'sofifa_profile'
+        )
+        self.sofifa_profile_dir.mkdir(parents=True, exist_ok=True)
+
         # Дополнительные настройки
         self.logging_level = 'DEBUG'
-        
-        # Конфигурация полей
+
+        # Конфигурация полей.
+        # xG/xAG/PrgC/PrgP убраны: FBref team season stats их не отдаёт,
+        # поэтому эти признаки всегда были нулевыми.
         self.categorical_cols = ['home_team', 'away_team']
         self.numerical_cols = [
             'home_goals_last_5', 'away_goals_last_5',
             'home_conceded_goals_last_5', 'away_conceded_goals_last_5',
-            'home_xg_last_5', 'away_xg_last_5',
             'home_wins_last_5', 'away_wins_last_5',
             'home_draws_last_5', 'away_draws_last_5',
             'home_losses_last_5', 'away_losses_last_5',
             'home_possession', 'away_possession',
             'home_ga_per_90', 'away_ga_per_90',
             'home_performance_ga', 'away_performance_ga',
-            'home_xg', 'away_xg',
-            'home_xag', 'away_xag',
-            'home_prgc', 'away_prgc',
-            'home_prgp', 'away_prgp',
             'home_attack_rating', 'away_attack_rating',
             'home_midfield_rating', 'away_midfield_rating',
             'home_defence_rating', 'away_defence_rating',
             'home_overall_rating', 'away_overall_rating',
-            'home_days_since_last_match', 'away_days_since_last_match'
+            'home_days_since_last_match', 'away_days_since_last_match',
         ]

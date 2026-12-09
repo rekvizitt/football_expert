@@ -135,6 +135,11 @@ class MatchPredictor:
         :param away_team_avg_goals: Среднее количество голов, забитых гостевой командой.
         :return: Словарь с вероятностями точного счета.
         """
+        # Защита от нулевых/отрицательных значений: иначе распределение
+        # вырождается в единственный счёт 0:0.
+        home_team_avg_goals = max(float(home_team_avg_goals), 0.01)
+        away_team_avg_goals = max(float(away_team_avg_goals), 0.01)
+
         poisson_home = stats.poisson(home_team_avg_goals)
         poisson_away = stats.poisson(away_team_avg_goals)
 
@@ -275,7 +280,9 @@ if __name__ == "__main__":
     home_team = find_team_name("Lille")
     away_team = find_team_name("Dortmund")
     date = datetime(2025, 3, 1)
-    match_data, encoded_match_data = dp.fetch_match_data(home_team, away_team, date)
+    match_data, encoded_match_data = dp.fetch_match_data(
+        home_team, away_team, date, season="2425"
+    )
     
     results = predictor.predict_and_determine_winner(encoded_match_data)
     print("\n=== Результаты предсказаний ===")
@@ -290,8 +297,8 @@ if __name__ == "__main__":
     print("\n=== Победитель матча ===")
     print(f"Результат: {results['winner']}")
     
-    home_team_avg_goals = match_data['home_xg_last_5'].iloc[0]
-    away_team_avg_goals = match_data['away_xg_last_5'].iloc[0]
+    home_team_avg_goals = match_data['home_goals_last_5'].iloc[0] / 5
+    away_team_avg_goals = match_data['away_goals_last_5'].iloc[0] / 5
     
     # Распределение Пуассона для расчета вероятностей точного счета
     poisson_probabilities = predictor.poisson_distribution(home_team_avg_goals, away_team_avg_goals)
