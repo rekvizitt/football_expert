@@ -311,7 +311,10 @@ def database_page():
 
 @app.route('/table_view/<table>')
 def view_table_page(table):
-    page = int(request.form.get('page', 1))
+    try:
+        page = max(1, int(request.args.get('page', 1)))
+    except (TypeError, ValueError):
+        page = 1
     per_page = 100
     sort_column = request.args.get('sort')
     sort_order = request.args.get('order', 'asc')
@@ -335,11 +338,27 @@ def view_table_page(table):
     
     total_records = result['total_records']
     total_pages = (total_records + per_page - 1) // per_page
-    
+
+    if total_pages and page > total_pages:
+        page = total_pages
+        result = database.get_table_data(
+            table_name=table,
+            page=page,
+            per_page=per_page,
+            sort_column=sort_column,
+            sort_order=sort_order,
+            filter_column=filter_column,
+            filter_value=filter_value,
+            filter_strict=filter_strict
+        )
+        data = result['data']
+    else:
+        data = result['data']
+
     return render_template('table_view.html',
                            table_name=table,
                            columns=result['columns'],
-                           data=result['data'],
+                           data=data,
                            total_records=total_records,
                            current_page=page,
                            total_pages=total_pages,
@@ -389,7 +408,7 @@ def clustering_page():
 
 @app.errorhandler(404)
 def not_found(e):
-    return render_template('error.html', message=e)
+    return render_template('error.html', message=e), 404
 
 if __name__ == '__main__':
     # debug по умолчанию выключен: при шаринге наружу Werkzeug debugger

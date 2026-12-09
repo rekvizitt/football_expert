@@ -1,92 +1,80 @@
 {% extends "base.html" %}
 {% block title %}Кластеризация - Football Expert{% endblock %}
+
 {% block content %}
-
-<!-- Hero Section -->
-<section class="py-12 text-center bg-gradient-to-br from-primary/10 to-secondary/10 rounded-b-xl shadow-md">
-    <div class="container mx-auto px-4">
-        <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">Кластеризация футбольных команд</h1>
-        <p class="text-lg text-gray-600 max-w-xl mx-auto">
-            Анализ уровня игры команд и разделение на категории по статистическим данным
-        </p>
+<div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="section-title">Кластеризация команд</h1>
+        <p class="section-subtitle">Разбиение на уровни по рейтингу и статистике</p>
     </div>
-</section>
-
-<!-- Clusters List -->
-<section class="py-12 bg-white">
-    <div class="container mx-auto px-4">
-
-        {% if clustered_teams %}
-            {% for cluster_type, teams in clustered_teams.items() %}
-
-                {% set color_map = {
-                    'best': {'label': 'Лучшие команды', 'bg': 'bg-emerald-50', 'border': 'border-emerald-500', 'icon': 'fa-trophy', 'text': 'text-emerald-700'},
-                    'middle': {'label': 'Средние команды', 'bg': 'bg-amber-50', 'border': 'border-amber-500', 'icon': 'fa-star-half-alt', 'text': 'text-amber-700'},
-                    'worst': {'label': 'Худшие команды', 'bg': 'bg-red-50', 'border': 'border-red-500', 'icon': 'fa-times-circle', 'text': 'text-red-700'}
-                } %}
-                {% set style = color_map[cluster_type] %}
-
-                <div class="mb-8 bg-white rounded-xl shadow-md border-l-4 {{ style.border }} transition hover:shadow-lg overflow-hidden">
-                    <!-- Header -->
-                    <div class="px-6 py-4 flex justify-between items-center bg-gray-50">
-                        <h2 class="text-xl font-semibold flex items-center {{ style.text }}">
-                            <i class="fas {{ style.icon }} mr-2"></i>
-                            {{ style.label }}
-                        </h2>
-                        <span class="text-sm text-gray-500">{{ teams|length }} команд(ы)</span>
-                    </div>
-
-                    <!-- Table -->
-                   <div class="overflow-x-auto">
-                        <table class="min-w-full table-auto text-left">
-                            <thead class="bg-gray-100 text-gray-600 text-sm uppercase tracking-wider">
-                                <tr>
-                                    <th class="px-6 py-3">Команда</th>
-                                    <th class="px-6 py-3">Всего xG</th>
-                                    <th class="px-6 py-3">Забитые + ассисты (GA)</th>
-                                    <th class="px-6 py-3">Рейтинг</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200 text-sm">
-                                {% if teams|length > 0 %}
-                                    {% for team in teams %}
-                                        <tr class="hover:bg-gray-50 transition duration-150">
-                                            <td class="px-6 py-4 font-medium {{ style.text }} flex items-center space-x-2">
-                                                <img src="{{ url_for('static', filename='icons/' + team.name + '.png') }}" 
-                                                    alt="{{ team.name }}" 
-                                                    class="w-8 h-8 object-contain">
-                                                <span>{{ team.name }}</span>
-                                            </td>
-                                            <td class="px-6 py-4">{{ "%.2f"|format(team.xg_total) }}</td>
-                                            <td class="px-6 py-4">{{ "%.2f"|format(team.performance_ga) }}</td>
-                                            <td class="px-6 py-4">{{ "%.2f"|format(team.overall_rating) }}</td>
-                                        </tr>
-                                    {% endfor %}
-                                {% else %}
-                                    <tr>
-                                        <td colspan="6" class="px-6 py-6 text-center text-gray-500">Нет данных</td>
-                                    </tr>
-                                {% endif %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            {% endfor %}
-        {% else %}
-            <div class="text-center py-16 bg-gray-50 rounded-xl">
-                <i class="fas fa-exclamation-triangle text-red-500 text-5xl mb-4"></i>
-                <h3 class="text-2xl font-semibold mb-2">Ошибка при получении данных о кластерах</h3>
-                <p class="text-gray-600">Попробуйте повторить попытку позже или обратитесь к администратору.</p>
-            </div>
-        {% endif %}
-    </div>
-</section>
-
-<!-- CTA Button -->
-<div class="container mx-auto px-4 py-8 text-center">
-    <a href="{{ url_for('predict_page') }}" class="inline-block px-6 py-3 bg-primary hover:bg-teal-600 text-white font-semibold rounded-lg shadow-md transition transform hover:scale-105">
+    <a href="{{ url_for('predict_page') }}" class="btn-secondary self-start sm:self-auto">
+        <i class="fas fa-brain text-xs"></i>
         Сделать прогноз
     </a>
 </div>
 
+{% if clustered_teams %}
+    {% set color_map = {
+        'best': {'label': 'Лучшие команды', 'bg': 'bg-emerald-50', 'border': 'border-emerald-400', 'icon': 'fa-trophy', 'text': 'text-emerald-700'},
+        'middle': {'label': 'Средние команды', 'bg': 'bg-amber-50', 'border': 'border-amber-400', 'icon': 'fa-star-half-stroke', 'text': 'text-amber-700'},
+        'worst': {'label': 'Слабейшие команды', 'bg': 'bg-rose-50', 'border': 'border-rose-400', 'icon': 'fa-arrow-trend-down', 'text': 'text-rose-700'}
+    } %}
+
+    <div class="mt-6 grid gap-6">
+        {% for cluster_type, teams in clustered_teams.items() %}
+            {% set style = color_map.get(cluster_type, {'label': cluster_type, 'bg': 'bg-slate-50', 'border': 'border-slate-300', 'icon': 'fa-layer-group', 'text': 'text-slate-700'}) %}
+
+            <div class="card overflow-hidden border-l-4 {{ style.border }}">
+                <div class="flex items-center justify-between gap-3 {{ style.bg }} px-5 py-4">
+                    <h2 class="flex items-center gap-2 text-lg font-semibold {{ style.text }}">
+                        <i class="fas {{ style.icon }}"></i>
+                        {{ style.label }}
+                    </h2>
+                    <span class="badge bg-white/70 {{ style.text }}">{{ teams|length }} команд</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="table-base">
+                        <thead class="table-head">
+                            <tr>
+                                <th class="px-5 py-3">Команда</th>
+                                <th class="px-5 py-3 text-right">Всего xG</th>
+                                <th class="px-5 py-3 text-right">Забитые + ассисты</th>
+                                <th class="px-5 py-3 text-right">Рейтинг</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for team in teams %}
+                                <tr class="hover:bg-slate-50">
+                                    <td class="px-5 py-3">
+                                        <div class="flex items-center gap-3 font-medium">
+                                            <img src="{{ url_for('static', filename='icons/' + team.name + '.png') }}"
+                                                 alt="{{ team.name }}"
+                                                 class="team-logo"
+                                                 onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/placeholder.svg') }}';">
+                                            <span>{{ team.name }}</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-5 py-3 text-right text-slate-600">{{ "%.2f"|format(team.xg_total) }}</td>
+                                    <td class="px-5 py-3 text-right text-slate-600">{{ "%.2f"|format(team.performance_ga) }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold">{{ "%.2f"|format(team.overall_rating) }}</td>
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="4" class="px-5 py-8 text-center text-sm text-slate-500">Нет данных</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state mt-6">
+        <i class="fas fa-triangle-exclamation mb-3 text-3xl text-rose-400"></i>
+        <h3 class="text-lg font-semibold">Не удалось получить кластеры</h3>
+        <p class="mt-1 text-sm text-slate-500">Попробуйте обновить страницу позже.</p>
+    </div>
+{% endif %}
 {% endblock %}

@@ -24,6 +24,11 @@ api = FootballExpertApi()
 PAGE_SIZE = 5
 _TEAMS_BY_LEAGUE = None
 
+PREDICT_STEP1_TEXT = (
+    "🔮 <b>Прогноз матча</b>\n\n"
+    "Шаг 1 из 2 — выберите лигу <b>первой</b> команды:"
+)
+
 
 # --------------------------------------------------------------------------- #
 # Вспомогательные функции
@@ -39,6 +44,20 @@ def teams_by_league():
             grouped[league].sort()
         _TEAMS_BY_LEAGUE = grouped
     return _TEAMS_BY_LEAGUE
+
+
+def team_league(team: str):
+    for league, teams in teams_by_league().items():
+        if team in teams:
+            return league
+    return None
+
+
+def league_label(league) -> str:
+    if not league:
+        return ""
+    info = league_info(league)
+    return f"{info['flag']} {info['country']} · {info['name']}"
 
 
 def bar(probability: float, width: int = 10) -> str:
@@ -70,17 +89,21 @@ def prediction_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-def league_keyboard(leagues, prefix: str) -> InlineKeyboardMarkup:
+def league_keyboard(leagues, prefix: str, back_callback: str = None) -> InlineKeyboardMarkup:
     rows = []
     for index, league in enumerate(leagues):
         info = league_info(league)
         rows.append(
             [
                 InlineKeyboardButton(
-                    f"{info["flag"]} {info["country"]} · {info["name"]}",
+                    f"{info['flag']} {info['country']} · {info['name']}",
                     callback_data=f"{prefix}:{index}",
                 )
             ]
+        )
+    if back_callback:
+        rows.append(
+            [InlineKeyboardButton("◀️ Назад", callback_data=back_callback)]
         )
     rows.append([InlineKeyboardButton("🏠 В меню", callback_data="menu:main")])
     return InlineKeyboardMarkup(rows)
@@ -91,6 +114,7 @@ def team_keyboard(
     action_prefix: str,
     page_prefix: str,
     page: int,
+    back_callback: str = None,
 ) -> InlineKeyboardMarkup:
     total_pages = max(1, math.ceil(len(teams) / PAGE_SIZE))
     page = max(0, min(page, total_pages - 1))
@@ -123,6 +147,10 @@ def team_keyboard(
     if nav:
         rows.append(nav)
 
+    if back_callback:
+        rows.append(
+            [InlineKeyboardButton("◀️ Назад", callback_data=back_callback)]
+        )
     rows.append([InlineKeyboardButton("🏠 В меню", callback_data="menu:main")])
     return InlineKeyboardMarkup(rows)
 
@@ -173,6 +201,7 @@ def find_league(home_team: str, away_team: str):
 
 
 async def format_prediction(home_team: str, away_team: str, date=None) -> str:
+    scheduled = date is not None
     if date is None:
         matches = api.upcoming_matches
         if matches is not None and not matches.empty:
@@ -182,19 +211,22 @@ async def format_prediction(home_team: str, away_team: str, date=None) -> str:
             ]
             if not row.empty:
                 date = row.iloc[0]["date"]
+                scheduled = True
 
     match_date = pd.to_datetime(date).date() if date else datetime.date.today()
     try:
-        match_data, encoded = api.get_match_data(home_team, away_team, match_date)
+        match_result = api.get_match_data(home_team, away_team, match_date)
     except Exception as e:
         logger.exception("Prediction failed")
         return f"❌ Не удалось построить прогноз: {escape(str(e))}"
 
-    if match_data is None:
+    if match_result is None:
         return (
             f"❌ Не удалось получить данные для матча "
-            f"<b>{escape(home_team)}</b> — <b>{escape(away_team)}</b>."
+            f"<b>{escape(home_team)}</b> — <b>{escape(away_team)}</b>.\n"
+            "Возможно, у одной из команд ещё нет матчей в текущем сезоне."
         )
+    match_data, encoded = match_result
 
     results = api.predictor.predict_and_determine_winner(encoded)
     probabilities = results["combined_probabilities"]
@@ -223,16 +255,31 @@ async def format_prediction(home_team: str, away_team: str, date=None) -> str:
         winner_display = "Ничья"
 
     league = find_league(home_team, away_team)
-    header_league = ""
     if league:
-        info = league_info(league)
-        header_league = f"{info["flag"]} {info["country"]} · {info["name"]}\n"
+        header_league = f"{league_label(league)}\n"
+    else:
+        home_league = team_league(home_team)
+        away_league = team_league(away_team)
+        if home_league and away_league and home_league != away_league:
+            header_league = (
+                f"{league_label(home_league)}\n"
+                f"↔ {league_label(away_league)}\n"
+            )
+        elif home_league:
+            header_league = f"{league_label(home_league)}\n"
+        else:
+            header_league = ""
+
+    if scheduled:
+        date_line = f"<i>{match_date.strftime('%d.%m.%Y')}</i>"
+    else:
+        date_line = "<i>Нет в календаре — прогноз для выбранной пары</i>"
 
     lines = [
         f"🔮 <b>Прогноз матча</b>",
         header_league
         + f"<b>{home_display}</b> 🆚 <b>{away_display}</b>",
-        f"<i>{match_date.strftime('%d.%m.%Y')}</i>",
+        date_line,
         "",
         f"🏠 {bar(p_home)} <b>{p_home:.0%}</b>  {home_display}",
         f"🤝 {bar(p_draw)} <b>{p_draw:.0%}</b>  Ничья",
@@ -404,7 +451,8 @@ async def metrics_command(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
 async def help_command(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_html(
         "<b>Как пользоваться</b>\n\n"
-        "• «🔮 Прогноз» — выбрать лигу, хозяев и гостей.\n"
+        "• «🔮 Прогноз» — шаг 1: лига первой команды, шаг 2: лига второй.\n"
+        "  Команды могут быть из разных лиг и стран.\n"
         "• «📅 Матчи» — ближайшие матчи по турнирам.\n"
         "• «🏆 Лиги» — список турниров.\n"
         "• «📊 Метрики» — качество моделей.\n\n"
@@ -417,9 +465,12 @@ async def help_command(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
 async def predict_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     args = context.args
     if not args:
+        context.user_data.pop("pred", None)
         await update.message.reply_html(
-            "🔮 Выберите лигу:",
-            reply_markup=league_keyboard(api.domestic_leagues, "pred_league"),
+            PREDICT_STEP1_TEXT,
+            reply_markup=league_keyboard(
+                api.domestic_leagues, "pred_home_league"
+            ),
         )
         return
 
@@ -475,10 +526,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 reply_markup=main_menu_keyboard(),
             )
         elif sub == "predict":
+            context.user_data.pop("pred", None)
             await query.edit_message_text(
-                "🔮 Выберите лигу:",
+                PREDICT_STEP1_TEXT,
+                parse_mode="HTML",
                 reply_markup=league_keyboard(
-                    api.domestic_leagues, "pred_league"
+                    api.domestic_leagues, "pred_home_league"
                 ),
             )
         elif sub == "matches":
@@ -497,18 +550,33 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.answer()
         return
 
-    if action == "pred_league":
+    if action == "pred_start":
+        context.user_data.pop("pred", None)
+        await query.edit_message_text(
+            PREDICT_STEP1_TEXT,
+            parse_mode="HTML",
+            reply_markup=league_keyboard(
+                api.domestic_leagues, "pred_home_league"
+            ),
+        )
+        await query.answer()
+        return
+
+    if action == "pred_home_league":
         league_index = int(parts[1])
         league = api.domestic_leagues[league_index]
-        context.user_data["pred"] = {"league": league, "home": None}
+        context.user_data["pred"] = {"home_league": league}
         teams = teams_by_league().get(league, [])
-        info = league_info(league)
         await query.edit_message_text(
-            f"{info["flag"]} <b>{info["country"]} · {info["name"]}</b>\n"
-            "Выберите домашнюю команду:",
+            f"{league_label(league)}\n"
+            "Выберите <b>первую</b> команду:",
             parse_mode="HTML",
             reply_markup=team_keyboard(
-                teams, "pred_home", "pred_home_page", 0
+                teams,
+                "pred_home",
+                "pred_home_page",
+                0,
+                back_callback="pred_start",
             ),
         )
         await query.answer()
@@ -517,11 +585,18 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if action == "pred_home_page":
         page = int(parts[1])
         state = context.user_data.get("pred", {})
-        teams = teams_by_league().get(state.get("league"), [])
+        league = state.get("home_league")
+        teams = teams_by_league().get(league, [])
         await query.edit_message_text(
-            "Выберите домашнюю команду:",
+            f"{league_label(league)}\n"
+            "Выберите <b>первую</b> команду:",
+            parse_mode="HTML",
             reply_markup=team_keyboard(
-                teams, "pred_home", "pred_home_page", page
+                teams,
+                "pred_home",
+                "pred_home_page",
+                page,
+                back_callback="pred_start",
             ),
         )
         await query.answer()
@@ -530,19 +605,80 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if action == "pred_home":
         index = int(parts[1])
         state = context.user_data.get("pred", {})
-        teams = teams_by_league().get(state.get("league"), [])
+        teams = teams_by_league().get(state.get("home_league"), [])
         if index >= len(teams):
             await query.answer("Команда не найдена", show_alert=True)
             return
         home = teams[index]
         state["home"] = home
         context.user_data["pred"] = state
-        away_teams = [team for team in teams if team != home]
         await query.edit_message_text(
-            f"Дом: <b>{escape(home)}</b>\nВыберите гостевую команду:",
+            f"✅ Первая команда: <b>{escape(home)}</b>\n"
+            f"{league_label(state.get('home_league'))}\n\n"
+            "Шаг 2 из 2 — выберите лигу <b>второй</b> команды.\n"
+            "Она может быть из любой лиги, даже другой страны.",
+            parse_mode="HTML",
+            reply_markup=league_keyboard(
+                api.domestic_leagues,
+                "pred_away_league",
+                back_callback="pred_start",
+            ),
+        )
+        await query.answer()
+        return
+
+    if action == "pred_step2":
+        state = context.user_data.get("pred", {})
+        home = state.get("home")
+        if not home:
+            await query.edit_message_text(
+                PREDICT_STEP1_TEXT,
+                parse_mode="HTML",
+                reply_markup=league_keyboard(
+                    api.domestic_leagues, "pred_home_league"
+                ),
+            )
+            await query.answer()
+            return
+        await query.edit_message_text(
+            f"✅ Первая команда: <b>{escape(home)}</b>\n"
+            f"{league_label(state.get('home_league'))}\n\n"
+            "Шаг 2 из 2 — выберите лигу <b>второй</b> команды.\n"
+            "Она может быть из любой лиги, даже другой страны.",
+            parse_mode="HTML",
+            reply_markup=league_keyboard(
+                api.domestic_leagues,
+                "pred_away_league",
+                back_callback="pred_start",
+            ),
+        )
+        await query.answer()
+        return
+
+    if action == "pred_away_league":
+        league_index = int(parts[1])
+        league = api.domestic_leagues[league_index]
+        state = context.user_data.get("pred", {})
+        home = state.get("home")
+        if not home:
+            await query.answer("Сначала выберите первую команду", show_alert=True)
+            return
+        state["away_league"] = league
+        context.user_data["pred"] = state
+        teams = [
+            team for team in teams_by_league().get(league, []) if team != home
+        ]
+        await query.edit_message_text(
+            f"Первая: <b>{escape(home)}</b>\n"
+            f"{league_label(league)}\n\n"
+            "Выберите <b>вторую</b> команду:",
             parse_mode="HTML",
             reply_markup=team_keyboard(
-                away_teams, "pred_away", "pred_away_page", 0
+                teams,
+                "pred_away",
+                "pred_away_page",
+                0,
+                back_callback="pred_step2",
             ),
         )
         await query.answer()
@@ -551,15 +687,23 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if action == "pred_away_page":
         page = int(parts[1])
         state = context.user_data.get("pred", {})
+        home = state.get("home")
         teams = [
             team
-            for team in teams_by_league().get(state.get("league"), [])
-            if team != state.get("home")
+            for team in teams_by_league().get(state.get("away_league"), [])
+            if team != home
         ]
         await query.edit_message_text(
-            "Выберите гостевую команду:",
+            f"Первая: <b>{escape(home or '')}</b>\n"
+            f"{league_label(state.get('away_league'))}\n\n"
+            "Выберите <b>вторую</b> команду:",
+            parse_mode="HTML",
             reply_markup=team_keyboard(
-                teams, "pred_away", "pred_away_page", page
+                teams,
+                "pred_away",
+                "pred_away_page",
+                page,
+                back_callback="pred_step2",
             ),
         )
         await query.answer()
@@ -571,7 +715,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         home = state.get("home")
         teams = [
             team
-            for team in teams_by_league().get(state.get("league"), [])
+            for team in teams_by_league().get(state.get("away_league"), [])
             if team != home
         ]
         if not home or index >= len(teams):
