@@ -160,6 +160,12 @@ python -m src.app.telegram_bot
 .venv/bin/python scripts/fill_database.py --stats 500
 ```
 
+После изменения данных или признаков модели переобучаются одной командой:
+
+```bash
+.venv/bin/python scripts/retrain.py
+```
+
 ## Mock-ставки
 
 Виртуальный прогон на реальных коэффициентах Football-Data.co.uk:

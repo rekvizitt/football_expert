@@ -6,3 +6,6 @@ __pycache__/
 football_expert.db
 data/mock_bets/
 node_modules/
+
+# локальный конфиг OpenCode
+opencode.json
