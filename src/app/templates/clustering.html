@@ -2,10 +2,19 @@
 {% block title %}Кластеризация - Football Expert{% endblock %}
 
 {% block content %}
+{% set metric_names = {'overall': 'общий рейтинг', 'attack': 'атака', 'defence': 'защита'} %}
+{% set color_map = {
+    'best': {'bg': 'bg-emerald-50', 'border': 'border-emerald-400', 'icon': 'fa-trophy', 'text': 'text-emerald-700'},
+    'middle': {'bg': 'bg-amber-50', 'border': 'border-amber-400', 'icon': 'fa-star-half-stroke', 'text': 'text-amber-700'},
+    'worst': {'bg': 'bg-rose-50', 'border': 'border-rose-400', 'icon': 'fa-arrow-trend-down', 'text': 'text-rose-700'}
+} %}
+
 <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
     <div>
-        <h1 class="section-title">Кластеризация команд</h1>
-        <p class="section-subtitle">Разбиение на уровни по рейтингу и статистике</p>
+        <h1 class="section-title">Кластеры команд</h1>
+        <p class="section-subtitle">
+            K-means по рейтингам состава{% if season %} · сезон {{ season[:2] }}/{{ season[2:] }}{% endif %}
+        </p>
     </div>
     <a href="{{ url_for('predict_page') }}" class="btn-secondary self-start sm:self-auto">
         <i class="fas fa-brain text-xs"></i>
@@ -14,21 +23,45 @@
 </div>
 
 {% if clustered_teams %}
-    {% set color_map = {
-        'best': {'label': 'Лучшие команды', 'bg': 'bg-emerald-50', 'border': 'border-emerald-400', 'icon': 'fa-trophy', 'text': 'text-emerald-700'},
-        'middle': {'label': 'Средние команды', 'bg': 'bg-amber-50', 'border': 'border-amber-400', 'icon': 'fa-star-half-stroke', 'text': 'text-amber-700'},
-        'worst': {'label': 'Слабейшие команды', 'bg': 'bg-rose-50', 'border': 'border-rose-400', 'icon': 'fa-arrow-trend-down', 'text': 'text-rose-700'}
-    } %}
+    <div class="card card-pad mt-6">
+        <div class="grid gap-5 sm:grid-cols-3">
+            <div>
+                <div class="eyebrow">Алгоритм</div>
+                <p class="mt-1 text-sm text-slate-600">
+                    K-means, {{ n_clusters }} кластера. Реализация без готовых
+                    библиотек, seed фиксирован — результат воспроизводим.
+                </p>
+            </div>
+            <div>
+                <div class="eyebrow">Признаки</div>
+                <p class="mt-1 text-sm text-slate-600">
+                    {% for metric in metrics %}{{ metric_names.get(metric, metric) }}{% if not loop.last %}, {% endif %}{% endfor %}
+                    — все в шкале 0–100.
+                </p>
+            </div>
+            <div>
+                <div class="eyebrow">Порядок</div>
+                <p class="mt-1 text-sm text-slate-600">
+                    Кластеры отсортированы по среднему рейтингу: от сильнейших
+                    к слабейшим. Это не строгий рейтинг — при дисбалансе атаки
+                    и защиты команда может попасть в средний кластер.
+                </p>
+            </div>
+        </div>
+    </div>
 
     <div class="mt-6 grid gap-6">
-        {% for cluster_type, teams in clustered_teams.items() %}
-            {% set style = color_map.get(cluster_type, {'label': cluster_type, 'bg': 'bg-slate-50', 'border': 'border-slate-300', 'icon': 'fa-layer-group', 'text': 'text-slate-700'}) %}
+        {% for cluster_type in ['best', 'middle', 'worst'] %}
+            {% set teams = clustered_teams.get(cluster_type, []) %}
+            {% set style = color_map[cluster_type] %}
 
             <div class="card overflow-hidden border-l-4 {{ style.border }}">
                 <div class="flex items-center justify-between gap-3 {{ style.bg }} px-5 py-4">
-                    <h2 class="flex items-center gap-2 text-lg font-semibold {{ style.text }}">
+                    <h2 class="flex items-center gap-2 text-lg {{ style.text }}">
                         <i class="fas {{ style.icon }}"></i>
-                        {{ style.label }}
+                        {% if cluster_type == 'best' %}Лучшие команды
+                        {% elif cluster_type == 'middle' %}Средние команды
+                        {% else %}Слабейшие команды{% endif %}
                     </h2>
                     <span class="badge bg-white/70 {{ style.text }}">{{ teams|length }} команд</span>
                 </div>
@@ -38,30 +71,50 @@
                         <thead class="table-head">
                             <tr>
                                 <th class="px-5 py-3">Команда</th>
-                                <th class="px-5 py-3 text-right">Всего xG</th>
-                                <th class="px-5 py-3 text-right">Забитые + ассисты</th>
                                 <th class="px-5 py-3 text-right">Рейтинг</th>
+                                <th class="hidden px-5 py-3 text-right sm:table-cell">Атака</th>
+                                <th class="hidden px-5 py-3 text-right sm:table-cell">Защита</th>
+                                <th class="hidden px-5 py-3 text-right md:table-cell">Голы</th>
+                                <th class="hidden px-5 py-3 text-right md:table-cell">Владение</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             {% for team in teams %}
                                 <tr class="hover:bg-slate-50">
                                     <td class="px-5 py-3">
-                                        <div class="flex items-center gap-3 font-medium">
+                                        <div class="flex items-center gap-3">
                                             <img src="{{ url_for('static', filename='icons/' + team.name + '.png') }}"
                                                  alt="{{ team.name }}"
                                                  class="team-logo"
+                                                 loading="lazy"
                                                  onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/placeholder.svg') }}';">
-                                            <span>{{ team.name }}</span>
+                                            <div class="min-w-0">
+                                                <div class="truncate font-medium">{{ team.name }}</div>
+                                                {% if team.league %}
+                                                    <div class="truncate text-[11px] text-slate-500">
+                                                        {{ league_info(team.league).flag }}
+                                                        {{ league_info(team.league).name }}
+                                                    </div>
+                                                {% endif %}
+                                                <div class="mt-0.5 text-[11px] text-slate-500 sm:hidden">
+                                                    Атака {{ team.attack|round(0)|int }} · Защита {{ team.defence|round(0)|int }}
+                                                </div>
+                                            </div>
                                         </div>
                                     </td>
-                                    <td class="px-5 py-3 text-right text-slate-600">{{ "%.2f"|format(team.xg_total) }}</td>
-                                    <td class="px-5 py-3 text-right text-slate-600">{{ "%.2f"|format(team.performance_ga) }}</td>
-                                    <td class="px-5 py-3 text-right font-semibold">{{ "%.2f"|format(team.overall_rating) }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold">{{ team.overall|round(0)|int }}</td>
+                                    <td class="hidden px-5 py-3 text-right text-slate-600 sm:table-cell">{{ team.attack|round(0)|int }}</td>
+                                    <td class="hidden px-5 py-3 text-right text-slate-600 sm:table-cell">{{ team.defence|round(0)|int }}</td>
+                                    <td class="hidden px-5 py-3 text-right text-slate-600 md:table-cell">{{ team.goals|round(0)|int }}</td>
+                                    <td class="hidden px-5 py-3 text-right text-slate-600 md:table-cell">
+                                        {{ team.possession|round(1) }}%
+                                    </td>
                                 </tr>
                             {% else %}
                                 <tr>
-                                    <td colspan="4" class="px-5 py-8 text-center text-sm text-slate-500">Нет данных</td>
+                                    <td colspan="6" class="px-5 py-8 text-center text-sm text-slate-500">
+                                        В этом кластере нет команд.
+                                    </td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -70,11 +123,25 @@
             </div>
         {% endfor %}
     </div>
+
+    <p class="mt-6 text-xs text-slate-400">
+        Голы и владение — суммарная статистика состава за сезон, они не участвуют
+        в кластеризации, а показываются для контекста.
+    </p>
 {% else %}
     <div class="empty-state mt-6">
         <i class="fas fa-triangle-exclamation mb-3 text-3xl text-rose-400"></i>
-        <h3 class="text-lg font-semibold">Не удалось получить кластеры</h3>
-        <p class="mt-1 text-sm text-slate-500">Попробуйте обновить страницу позже.</p>
+        <h3 class="text-lg font-semibold">Не удалось построить кластеры</h3>
+        <p class="mt-1 max-w-md text-sm text-slate-500">
+            {% if error %}{{ error }}{% else %}Нет данных за текущий сезон.{% endif %}
+        </p>
+        <p class="mt-2 text-xs text-slate-400">
+            Кластеризация использует рейтинги состава из team_ratings.json.
+        </p>
+        <a href="{{ url_for('database_page') }}" class="btn-secondary mt-4">
+            <i class="fas fa-database text-xs"></i>
+            Проверить данные
+        </a>
     </div>
 {% endif %}
 {% endblock %}

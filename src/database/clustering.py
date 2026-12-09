@@ -3,10 +3,18 @@ import math
 import random
 
 class KMeansClustering:
-    def __init__(self, metrics: List[str], n_clusters: int = 3, max_iter: int = 100):
+    def __init__(
+        self,
+        metrics: List[str],
+        n_clusters: int = 3,
+        max_iter: int = 100,
+        random_state: Optional[int] = None,
+    ):
         self.metrics = metrics
         self.n_clusters = n_clusters
         self.max_iter = max_iter
+        self.random_state = random_state
+        self._rng = random.Random(random_state)
         self.centroids = None
 
     def fit(self, teams: List[Dict]):
@@ -17,7 +25,7 @@ class KMeansClustering:
             raise ValueError("Недостаточно данных для заданного числа кластеров")
 
         # Инициализация случайных центров
-        self.centroids = random.sample(points, self.n_clusters)
+        self.centroids = self._rng.sample(points, self.n_clusters)
 
         for _ in range(self.max_iter):
             clusters = [[] for _ in range(self.n_clusters)]
@@ -32,7 +40,7 @@ class KMeansClustering:
             for cluster in clusters:
                 if not cluster:
                     # Если кластер пустой, оставляем старый центр
-                    new_centroids.append(random.choice(points))
+                    new_centroids.append(self._rng.choice(points))
                 else:
                     new_centroids.append(self._compute_centroid(cluster))
 

@@ -7,6 +7,7 @@ from flask import Flask, request, render_template, redirect, url_for
 
 from src.api import FootballExpertApi
 from src.app.league_meta import LEAGUE_META, league_info
+from src.data.team_clusters import CLUSTER_METRICS, build_clusters
 from src.logger import logger
 from src.database.db_manager import DataBaseManager
 
@@ -397,14 +398,28 @@ def fill_database_page():
     
     return render_template('fill_database.html')
 
-@app.route('/clustering', methods=['GET', 'POST'])
+@app.route('/clustering', methods=['GET'])
 def clustering_page():
     try:
-        clustered_teams = database.create_clusters()
-        return render_template("clustering.html", clustered_teams=clustered_teams)
+        clustered_teams, model = build_clusters(season=api.predict_season)
     except Exception as e:
-        logger.error(f"Ошибка при кластеризации: {e}")
-        return render_template("error.html", message=f"Не удалось выполнить кластеризацию: {str(e)}")
+        logger.error("Ошибка при кластеризации: %s", e)
+        return render_template(
+            "clustering.html",
+            clustered_teams=None,
+            error=str(e),
+            season=api.predict_season,
+            metrics=CLUSTER_METRICS,
+        )
+
+    return render_template(
+        "clustering.html",
+        clustered_teams=clustered_teams,
+        error=None,
+        season=api.predict_season,
+        metrics=CLUSTER_METRICS,
+        n_clusters=model.n_clusters,
+    )
 
 @app.errorhandler(404)
 def not_found(e):
