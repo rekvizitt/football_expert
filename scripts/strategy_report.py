@@ -118,6 +118,9 @@ def evaluate(frame, strategy, bankroll):
     else:
         result = simulate_flat(bets, stake=1.0, bankroll=bankroll)
 
+    placed = result.get("placed")
+    if placed is not None:
+        bets = bets.iloc[:placed]
     summary = summarize(bets, result)
     return {
         "name": strategy["name"],
@@ -137,6 +140,7 @@ def evaluate(frame, strategy, bankroll):
         "clv": None if np.isnan(summary["avg_clv"]) else summary["avg_clv"],
         "final": summary["final"],
         "profit": summary["profit"],
+        "ruined": bool(result.get("ruined", False)),
         "max_drawdown": summary["max_drawdown"],
         "losing_streak": summary["losing_streak"],
         "curve": curve_points(result["curve"]),
@@ -194,6 +198,15 @@ def main() -> None:
             f"scripts/build_backtest_dataset.py --season {args.season}"
         )
         raise SystemExit(1)
+
+    # Последний сезон списка уходит в тест (см. DataPrepare.time_based_split),
+    # поэтому в обучении реально участвуют все, кроме него.
+    trained = ConfigManager().train_seasons[:-1]
+    if args.season in trained:
+        print(
+            f"ВНИМАНИЕ: сезон {args.season} входит в обучающую выборку. "
+            "Результаты завышены (утечка), для выводов нужен тестовый сезон."
+        )
 
     benchmark = compare_with_market(frame)
     strategies = []

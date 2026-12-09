@@ -46,7 +46,7 @@
     </section>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-2">
-        <div class="card card-pad">
+        <div class="card card-pad min-w-0">
             <h2 class="text-lg font-semibold">Модель против рынка</h2>
             <p class="mt-1 text-xs text-slate-400">
                 Если log-loss модели выше, она описывает исход хуже, чем
@@ -91,7 +91,7 @@
             </p>
         </div>
 
-        <div class="card card-pad">
+        <div class="card card-pad min-w-0">
             <h2 class="text-lg font-semibold">ROI по величине value</h2>
             <p class="mt-1 text-xs text-slate-400">
                 Каждый исход матча, сгруппированный по EV модели
@@ -125,7 +125,7 @@
         </div>
     </div>
 
-    <div class="mt-6 card card-pad">
+    <div class="mt-6 card card-pad min-w-0">
         <h2 class="text-lg font-semibold">Стратегии</h2>
         <p class="mt-1 text-xs text-slate-400">
             Ставка $1 на матч или дробный Келли от банкролла ${{ "%.0f"|format(report.bankroll) }}.
@@ -174,7 +174,7 @@
     </div>
 
     {% if chart %}
-        <div class="mt-6 card card-pad">
+        <div class="mt-6 card card-pad min-w-0">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 class="text-lg font-semibold">Кривая банкролла</h2>
                 <span class="badge bg-slate-100 text-slate-600">{{ chart.name }}</span>
@@ -195,7 +195,7 @@
         </div>
     {% endif %}
 
-    <div class="mt-6 card card-pad">
+    <div class="mt-6 card card-pad min-w-0">
         <h2 class="text-lg font-semibold">Где модель сильнее рынка</h2>
         <p class="mt-1 text-xs text-slate-400">
             Разница log-loss по лигам. Отрицательная — модель точнее рынка

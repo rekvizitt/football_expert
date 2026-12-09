@@ -101,16 +101,33 @@ def build_bets(
 def simulate_flat(
     bets: pd.DataFrame, stake: float = 1.0, bankroll: float = 100.0
 ) -> Dict[str, object]:
-    profits = bets["profit"].to_numpy() * stake
-    curve = bankroll + np.cumsum(profits)
+    """Флэт-ставки с остановкой при обнулении банкролла."""
+    balance = bankroll
+    curve = [balance]
+    profits = []
+    placed = 0
+
+    for profit in bets["profit"].to_numpy() * stake:
+        if balance <= 0:
+            break
+        # Нельзя поставить больше, чем есть: при нехватке — всё до нуля.
+        stake_now = min(stake, balance)
+        profit_now = profit / stake * stake_now
+        balance += profit_now
+        profits.append(profit_now)
+        curve.append(balance)
+        placed += 1
+
     return {
         "stake_mode": "flat",
-        "curve": np.concatenate([[bankroll], curve]),
-        "staked": len(bets) * stake,
-        "profit": float(profits.sum()),
-        "final": float(curve[-1]) if len(curve) else bankroll,
-        "max_drawdown": max_drawdown(np.concatenate([[bankroll], curve])),
-        "losing_streak": _longest_losing_streak(bets["profit"].to_numpy()),
+        "curve": np.asarray(curve, float),
+        "placed": placed,
+        "ruined": balance <= 0,
+        "staked": placed * stake,
+        "profit": float(balance - bankroll),
+        "final": float(max(balance, 0.0)),
+        "max_drawdown": max_drawdown(curve),
+        "losing_streak": _longest_losing_streak(profits),
     }
 
 

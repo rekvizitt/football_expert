@@ -489,11 +489,18 @@ def _sparkline(values, width=600, height=180):
 
 @app.route('/strategy')
 def strategy_page():
-    report_path = (
-        Path(ConfigManager().data_dir)
-        / "backtest"
-        / f"report_{api.predict_season}.json"
-    )
+    reports_dir = Path(ConfigManager().data_dir) / "backtest"
+    report_path = reports_dir / f"report_{api.predict_season}.json"
+    if not report_path.exists():
+        # Для текущего сезона отчёта может не быть: показываем последний
+        # собранный, обычно это последний завершённый сезон.
+        candidates = sorted(
+            reports_dir.glob("report_*.json"),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+        report_path = candidates[0] if candidates else report_path
+
     try:
         report = json.loads(report_path.read_text())
     except (OSError, json.JSONDecodeError):

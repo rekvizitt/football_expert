@@ -19,6 +19,7 @@ from src.backtest.analysis import (  # noqa: E402
     league_table,
 )
 from src.backtest.dataset import load_dataset  # noqa: E402
+from src.config import ConfigManager  # noqa: E402
 
 
 def main() -> None:
@@ -33,6 +34,15 @@ def main() -> None:
             f"scripts/build_backtest_dataset.py --season {args.season}"
         )
         raise SystemExit(1)
+
+    # Последний сезон списка уходит в тест (см. DataPrepare.time_based_split),
+    # поэтому в обучении реально участвуют все, кроме него.
+    trained = ConfigManager().train_seasons[:-1]
+    if args.season in trained:
+        print(
+            f"ВНИМАНИЕ: сезон {args.season} входит в обучающую выборку. "
+            "Метрики завышены: модель видела эти матчи.\n"
+        )
 
     report = compare_with_market(frame)
 
