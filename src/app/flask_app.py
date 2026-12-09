@@ -151,11 +151,19 @@ def predict_page():
 # Предсказание матча
 @app.route('/predict_match/<home_team>/<away_team>', methods=['GET'])
 def predict_match_page(home_team, away_team):
-    
+
     if not home_team:
         return render_template('error.html', message=f"Команда дома '{home_team}' не найдена"), 400
     if not away_team:
         return render_template('error.html', message=f"Команда гостей '{away_team}' не найдена"), 400
+    if home_team == away_team:
+        return render_template(
+            'error.html',
+            message=(
+                f"«{home_team}» выбрана дважды. Для прогноза нужны "
+                "две разные команды."
+            ),
+        ), 400
     try:
         # Генерируем данные матча
         match_date = api.get_match_date_or_today(home_team, away_team)

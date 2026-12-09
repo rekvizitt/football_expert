@@ -268,6 +268,12 @@ def find_league(home_team: str, away_team: str):
 
 
 async def format_prediction(home_team: str, away_team: str, date=None) -> str:
+    if home_team == away_team:
+        return (
+            "❌ Для прогноза нужны две разные команды. "
+            "Выберите соперника ещё раз."
+        )
+
     scheduled = date is not None
     if date is None:
         matches = api.upcoming_matches
@@ -572,6 +578,8 @@ async def help_command(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         "• «📅 Матчи» — ближайшие матчи по турнирам.\n"
         "• «🏆 Лиги» — список турниров.\n"
         "• «📊 Метрики» — качество моделей.\n\n"
+        "В карточке прогноза есть справедливые коэффициенты (1 / вероятность)\n"
+        "и value, если есть коэффициенты букмекера.\n\n"
         "Можно и текстом: <code>/predict Liverpool Leeds</code> "
         "или <code>/predict Liverpool vs Leeds</code>.\n"
         "Отменить выбор — /cancel.",
@@ -615,7 +623,7 @@ async def predict_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         for index in range(1, len(args)):
             left = api.find_team_name(" ".join(args[:index]))
             right = api.find_team_name(" ".join(args[index:]))
-            if left and right and left != right:
+            if left and right:
                 home, away = left, right
                 break
 
@@ -623,6 +631,13 @@ async def predict_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.message.reply_text(
             "Не нашёл команды. Пример: /predict Liverpool Leeds "
             "или /predict Liverpool vs Leeds."
+        )
+        return
+
+    if home == away:
+        await update.message.reply_text(
+            f"Это одна и та же команда — {home}. "
+            "Для прогноза нужны две разные команды."
         )
         return
 
@@ -691,6 +706,11 @@ async def search_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     query_text = (update.message.text or "").strip()
     results = search_teams(query_text)
+
+    if side == "away":
+        home = (context.user_data.get("pred") or {}).get("home")
+        if home:
+            results = [team for team in results if team != home]
 
     if not results:
         await update.message.reply_html(
@@ -954,6 +974,11 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             if not home:
                 await query.answer(
                     "Сначала выберите первую команду", show_alert=True
+                )
+                return
+            if team == home:
+                await query.answer(
+                    "Это та же команда. Выберите другую.", show_alert=True
                 )
                 return
             await show_prediction(query, home, team)
