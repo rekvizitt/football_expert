@@ -27,6 +27,7 @@ class DataPreprocess:
         "Lyon": "Olympique Lyonnais",
         "Rennes": "Stade Rennais",
         "Celta Vigo": "RC Celta",
+        "Ath Bilbao": "Athletic Club",
         "Manchester Utd": "Manchester United",
         "Newcastle Utd": "Newcastle United",
         "Nott'ham Forest": "Nottingham Forest",

@@ -48,6 +48,8 @@ class DataPrepare:
         self._stats_by_season_team = {}
         self._ratings_by_season_team = {}
         self._matches_by_team = None
+        self._encoder = None
+        self._scaler = None
         self._index_data()
 
         self.categorical_cols = config_manager.categorical_cols
@@ -400,12 +402,16 @@ class DataPrepare:
         return match_data_df, encoded_match_data_df
 
     def encode_match_data(self, match_data_df):
-        try:
-            encoder = joblib.load(self.encoder_path)
-            scaler = joblib.load(self.scaler_path)
-        except Exception as e:
-            logger.warning("Error loading encoder/scaler: %s", e)
-            return None
+        if self._encoder is None or self._scaler is None:
+            try:
+                self._encoder = joblib.load(self.encoder_path)
+                self._scaler = joblib.load(self.scaler_path)
+            except Exception as e:
+                logger.warning("Error loading encoder/scaler: %s", e)
+                return None
+
+        encoder = self._encoder
+        scaler = self._scaler
 
         categorical_cols = [
             col for col in match_data_df.columns if col in self.categorical_cols
