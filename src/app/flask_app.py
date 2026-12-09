@@ -267,4 +267,11 @@ def not_found(e):
     return render_template('error.html', message=e)
 
 if __name__ == '__main__':
-    app.run(debug=os.getenv("DEBUG", True))
+    # debug по умолчанию выключен: при шаринге наружу Werkzeug debugger
+    # опасен. Включается явно: DEBUG=1.
+    debug = os.getenv("DEBUG", "0").lower() in ("1", "true", "yes")
+    app.run(
+        host=os.getenv("HOST", "0.0.0.0"),
+        port=int(os.getenv("PORT", "5000")),
+        debug=debug,
+    )
