@@ -7,6 +7,7 @@ from flask import Flask, request, render_template, redirect, url_for
 
 from src.api import FootballExpertApi
 from src.app.league_meta import LEAGUE_META, league_info
+from src.data.odds import fair_odds, odds_for_match
 from src.data.team_clusters import (
     CLUSTER_METRICS,
     cluster_teams,
@@ -188,12 +189,17 @@ def predict_match_page(home_team, away_team):
             if not row.empty:
                 league = row.iloc[0].get("league")
 
+        odds = odds_for_match(
+            home_team, away_team, match_date, season=api.predict_season
+        )
+
         # Формируем ответ
         response = {
             "home_team": home_team,
             "away_team": away_team,
             "league": league,
             "match_date": pd.to_datetime(match_date).strftime('%d.%m.%Y'),
+            "odds": odds,
             "predictions": {
                 "home_win": float(combined_prediction_proba['home_win']),
                 "draw": float(combined_prediction_proba['draw']),
@@ -210,6 +216,15 @@ def predict_match_page(home_team, away_team):
                 {"score": f"{home}:{away}", "probability": float(probability)}
                 for (home, away), probability in top_scores
             ],
+            "fair_odds": {
+                "home_win": fair_odds(float(combined_prediction_proba["home_win"])),
+                "draw": fair_odds(float(combined_prediction_proba["draw"])),
+                "away_win": fair_odds(float(combined_prediction_proba["away_win"])),
+            },
+            "history": {
+                "home": int(match_data["home_matches_played"].iloc[0]),
+                "away": int(match_data["away_matches_played"].iloc[0]),
+            },
         }
         # Сохраняем предсказание в базу данных
         db_result = database.add_match_prediction(home_team, away_team, response)

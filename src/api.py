@@ -93,14 +93,24 @@ class FootballExpertApi:
         return self.dp.fetch_match_data(home_team, away_team, date, season)
 
     def get_match_date_or_today(self, home_team, away_team):
-        if self.upcoming_matches is None or self.upcoming_matches.empty:
-            return datetime.date.today()
-        matches = self.upcoming_matches
-        match = matches[
-            (matches["home_team"] == home_team) & (matches["away_team"] == away_team)
-        ]
-        if not match.empty:
-            return match.iloc[0]["date"].date()
+        if self.upcoming_matches is not None and not self.upcoming_matches.empty:
+            matches = self.upcoming_matches
+            match = matches[
+                (matches["home_team"] == home_team) & (matches["away_team"] == away_team)
+            ]
+            if not match.empty:
+                return match.iloc[0]["date"]
+
+        # Если пары нет в календаре, берём их последний завершённый матч.
+        results = getattr(self.dp, "match_results", None)
+        if results is not None and not results.empty:
+            played = results[
+                (results["home_team"] == home_team)
+                & (results["away_team"] == away_team)
+            ].dropna(subset=["score"])
+            if not played.empty:
+                return played.sort_values("date").iloc[-1]["date"]
+
         return datetime.date.today()
 
     def predict_match(self, home_team, away_team, date, season=None):

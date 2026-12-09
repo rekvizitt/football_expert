@@ -98,6 +98,78 @@
         </div>
     </div>
 
+    {% set probs = prediction.predictions %}
+    {% set fair = prediction.fair_odds %}
+    {% set market = prediction.odds %}
+    {% set rows = [
+        {'label': 'Победа ' ~ prediction.home_team, 'prob': probs.home_win,
+         'fair': fair.home_win,
+         'book': market.odd_home if market else none,
+         'implied': market.implied_home if market else none},
+        {'label': 'Ничья', 'prob': probs.draw, 'fair': fair.draw,
+         'book': market.odd_draw if market else none,
+         'implied': market.implied_draw if market else none},
+        {'label': 'Победа ' ~ prediction.away_team, 'prob': probs.away_win,
+         'fair': fair.away_win,
+         'book': market.odd_away if market else none,
+         'implied': market.implied_away if market else none}
+    ] %}
+    {% set low_history = prediction.history.home < 3 or prediction.history.away < 3 %}
+
+    <div class="mt-6 card card-pad">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold">Коэффициенты</h2>
+            {% if market %}
+                <span class="badge bg-slate-100 text-slate-600">
+                    {{ market.bookmaker }} · маржа {{ "%.1f"|format(market.overround * 100) }}%
+                </span>
+            {% else %}
+                <span class="badge bg-slate-100 text-slate-600">
+                    справедливая цена модели
+                </span>
+            {% endif %}
+        </div>
+        <p class="mt-1 text-xs text-slate-400">
+            Справедливый коэффициент = 1 / вероятность. Если букмекер даёт
+            больше — у ставки положительный value. Ставки не являются советом.
+        </p>
+
+        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+            {% for row in rows %}
+                <div class="rounded-lg border border-line p-3">
+                    <div class="truncate text-xs text-slate-500">{{ row.label }}</div>
+                    <div class="mt-1 flex items-baseline gap-2">
+                        <span class="text-2xl font-semibold tabular-nums">{{ row.fair }}</span>
+                        <span class="text-[11px] text-slate-400">fair</span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">
+                        модель {{ "%.1f"|format(row.prob * 100) }}%
+                        {% if row.implied is not none %}
+                            · рынок {{ "%.1f"|format(row.implied * 100) }}%
+                        {% endif %}
+                    </div>
+
+                    {% if row.book and not low_history %}
+                        {% set ev = row.prob * row.book - 1 %}
+                        <div class="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+                            <span class="text-slate-500">букмекер {{ row.book }}</span>
+                            <span class="badge {{ 'bg-emerald-50 text-emerald-700' if ev > 0 else 'bg-rose-50 text-rose-700' }}">
+                                value {{ "%+.1f"|format(ev * 100) }}%
+                            </span>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if low_history %}
+            <p class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                У одной из команд меньше 3 матчей в топ-5 (например, новичок лиги),
+                поэтому форма и value ненадёжны. Смотрите на прогноз как на грубую оценку.
+            </p>
+        {% endif %}
+    </div>
+
     <div class="mt-6 card card-pad">
         <h2 class="text-lg font-semibold">Что говорят модели</h2>
         <div class="mt-4 overflow-x-auto">
