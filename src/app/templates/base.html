@@ -3,147 +3,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Football Expert - система прогнозирования футбольных матчей с использованием AI">
-    <title>{% block title %}Football Expert - AI прогнозы футбольных матчей{% endblock %}</title>
+    <meta name="description" content="Football Expert — прогнозы футбольных матчей на основе машинного обучения">
+    <title>{% block title %}Football Expert{% endblock %}</title>
 
-    <!-- Favicon -->
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
-
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat :wght@400;500;600;700&family=Open+Sans&display=swap" rel="stylesheet">
-
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css ">
-
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com "></script>
-
-    <!-- Настройка Tailwind -->
-    <script>
-        tailwind.config = {
-            theme: {
-                fontFamily: {
-                    sans: ['Montserrat', 'Open Sans', 'sans-serif'],
-                },
-                extend: {
-                    colors: {
-                        primary: '#14B8A6',
-                        secondary: '#FF6B6B',
-                        dark: '#111827'
-                    },
-                    animation: {
-                        'fade-in': 'fadeIn 0.5s ease-in-out',
-                        'slide-down': 'slideDown 0.3s ease-in-out'
-                    },
-                    keyframes: {
-                        fadeIn: {
-                            '0%': { opacity: '0' },
-                            '100%': { opacity: '1' }
-                        },
-                        slideDown: {
-                            '0%': { transform: 'translateY(-10px)', opacity: '0' },
-                            '100%': { transform: 'translateY(0)', opacity: '1' }
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body class="bg-gray-100 text-gray-900 font-sans min-h-screen flex flex-col">
+<body class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
 
-<!-- Header -->
-<header class="bg-white shadow-md sticky top-0 z-50 transition duration-300">
-    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
-        <!-- Brand -->
-        <a href="{{ url_for('index') }}" class="flex items-center space-x-2 text-primary font-bold text-xl hover:text-secondary transition-transform group">
-            <i class="fas fa-futbol text-secondary group-hover:scale-110 transition duration-300"></i>
-            <span>Football<span class="text-secondary">Expert</span></span>
+{% set nav_items = [
+    ('index', 'Главная', 'fa-house'),
+    ('matches_page', 'Матчи', 'fa-calendar-days'),
+    ('leagues_page', 'Лиги', 'fa-trophy'),
+    ('predict_page', 'Прогноз', 'fa-brain'),
+    ('metrics_page', 'Метрики', 'fa-chart-pie'),
+    ('database_page', 'База', 'fa-database'),
+    ('help_page', 'Помощь', 'fa-circle-question')
+] %}
+{% set active = request.endpoint %}
+
+<header class="sticky top-0 z-50 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+        <a href="{{ url_for('index') }}" class="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                <i class="fas fa-futbol"></i>
+            </span>
+            <span>Football<span class="text-primary">Expert</span></span>
         </a>
 
-        <!-- Mobile Menu Button -->
-        <button id="mobileMenuBtn" class="md:hidden text-gray-600 focus:outline-none p-2 rounded hover:bg-gray-100 transition">
-            <i class="fas fa-bars text-2xl"></i>
+        <nav class="hidden items-center gap-1 md:flex">
+            {% for key, label, icon in nav_items %}
+                {% set is_active = active == key
+                    or (key == 'leagues_page' and active == 'league_matches_page')
+                    or (key == 'predict_page' and active == 'predict_match_page') %}
+                <a href="{{ url_for(key) }}"
+                   class="nav-link {{ 'nav-link-active' if is_active else '' }}">
+                    <i class="fas {{ icon }} text-xs"></i>
+                    <span>{{ label }}</span>
+                </a>
+            {% endfor %}
+        </nav>
+
+        <button id="mobileMenuBtn"
+                class="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden"
+                aria-label="Открыть меню">
+            <i class="fas fa-bars"></i>
         </button>
     </div>
 
-    <!-- Navigation -->
-    <nav id="mainNav" class="bg-white md:bg-transparent hidden md:flex flex-col md:flex-row gap-2 p-4 md:p-0 shadow-sm md:shadow-none">
-        <ul class="flex flex-col md:flex-row md:space-x-4 lg:space-x-6 text-sm font-medium">
-            <li>
-                <a href="{{ url_for('index') }}" class="flex items-center p-2 rounded hover:bg-primary/10 text-gray-700 transition">
-                    <i class="fas fa-home mr-2 text-primary group-hover:text-secondary transition"></i> Главная
+    <nav id="mobileNav" class="hidden border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+        <div class="flex flex-col gap-1">
+            {% for key, label, icon in nav_items %}
+                {% set is_active = active == key
+                    or (key == 'leagues_page' and active == 'league_matches_page')
+                    or (key == 'predict_page' and active == 'predict_match_page') %}
+                <a href="{{ url_for(key) }}"
+                   class="nav-link {{ 'nav-link-active' if is_active else '' }}">
+                    <i class="fas {{ icon }} text-xs"></i>
+                    <span>{{ label }}</span>
                 </a>
-            </li>
-
-            <li class="relative group">
-                <a href="{{ url_for('predict_page') }}" class="flex items-center p-2 rounded hover:bg-primary/10 text-gray-700 transition">
-                    <i class="fas fa-brain mr-2 text-primary group-hover:text-secondary transition"></i> Анализ
-                </a>
-                <ul class="absolute left-0 mt-1 w-48 bg-white border rounded shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible translate-y-1 group-hover:translate-y-0 transition-all duration-200 z-50 animate-fade-in">
-                    <li><a href="{{ url_for('predict_page') }}" class="block px-4 py-2 text-sm hover:bg-gray-100"><i class="fas fa-chart-line mr-2 text-green-500"></i> Прогноз матча</a></li>
-                    <li><a href="{{ url_for('clustering_page') }}" class="block px-4 py-2 text-sm hover:bg-gray-100"><i class="fas fa-shapes mr-2 text-purple-500"></i> Кластеризация</a></li>
-                    <li><a href="{{ url_for('metrics_page') }}" class="block px-4 py-2 text-sm hover:bg-gray-100"><i class="fas fa-chart-pie mr-2 text-yellow-500"></i> Метрики</a></li>
-                </ul>
-            </li>
-
-            <li>
-                <a href="{{ url_for('matches_page') }}" class="flex items-center p-2 rounded hover:bg-primary/10 text-gray-700 transition">
-                    <i class="fas fa-calendar-alt mr-2 text-primary group-hover:text-secondary transition"></i> Матчи
-                </a>
-            </li>
-            <li>
-                <a href="{{ url_for('leagues_page') }}" class="flex items-center p-2 rounded hover:bg-primary/10 text-gray-700 transition">
-                    <i class="fas fa-trophy mr-2 text-primary group-hover:text-secondary transition"></i> Лиги
-                </a>
-            </li>
-            <li>
-                <a href="{{ url_for('database_page') }}" class="flex items-center p-2 rounded hover:bg-primary/10 text-gray-700 transition">
-                    <i class="fas fa-database mr-2 text-primary group-hover:text-secondary transition"></i> База данных
-                </a>
-            </li>
-            <li>
-                <a href="{{ url_for('help_page') }}" class="flex items-center p-2 rounded hover:bg-primary/10 text-gray-700 transition">
-                    <i class="fas fa-question-circle mr-2 text-primary group-hover:text-secondary transition"></i> Помощь
-                </a>
-            </li>
-        </ul>
+            {% endfor %}
+        </div>
     </nav>
 </header>
 
-<!-- Main Content -->
-<main class="flex-grow container mx-auto px-4 py-6">
-    {% block content %}{% endblock %}
+<main class="flex-grow">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+        {% block content %}{% endblock %}
+    </div>
 </main>
 
-<!-- Footer -->
-<footer class="bg-gray-800 text-white py-8">
-    <div class="container mx-auto px-4 text-center">
-        <p>&copy; <span id="year"></span> Football Expert. Все права защищены.</p>
+<footer class="border-t border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-slate-500 sm:flex-row">
+        <p>&copy; <span id="year"></span> Football Expert</p>
+        <div class="flex items-center gap-4">
+            <a href="{{ url_for('clustering_page') }}" class="hover:text-primary">Кластеризация</a>
+            <a href="{{ url_for('help_page') }}" class="hover:text-primary">Помощь</a>
+        </div>
     </div>
 </footer>
 
-
-<!-- Scripts -->
 <script>
-    // Текущий год в футере
     document.getElementById("year").textContent = new Date().getFullYear();
 
-    // Мобильное меню
-    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-    const mainNav = document.getElementById('mainNav');
-
-    mobileMenuBtn.addEventListener('click', () => {
-        mainNav.classList.toggle('hidden');
-        mobileMenuBtn.classList.toggle('active');
-    });
-
-    // Закрытие меню при клике вне его области
-    document.addEventListener('click', (e) => {
-        if (!e.target.closest('#mainNav') && !e.target.closest('#mobileMenuBtn')) {
-            mainNav.classList.add('hidden');
-            mobileMenuBtn.classList.remove('active');
-        }
+    const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+    const mobileNav = document.getElementById("mobileNav");
+    mobileMenuBtn.addEventListener("click", () => {
+        mobileNav.classList.toggle("hidden");
     });
 </script>
 

@@ -110,8 +110,12 @@ class FootballExpertApi:
         return self.predictor.predict_and_determine_winner(encoded_match_data)
 
     def calculate_poisson_probabilities(self, match_data):
-        home_team_avg_goals = match_data["home_goals_last_5"].iloc[0] / 5
-        away_team_avg_goals = match_data["away_goals_last_5"].iloc[0] / 5
+        home_attack = match_data["home_goals_last_5"].iloc[0] / 5
+        away_attack = match_data["away_goals_last_5"].iloc[0] / 5
+        home_defence = match_data["home_conceded_goals_last_5"].iloc[0] / 5
+        away_defence = match_data["away_conceded_goals_last_5"].iloc[0] / 5
+        home_team_avg_goals = (home_attack + away_defence) / 2
+        away_team_avg_goals = (away_attack + home_defence) / 2
         return self.predictor.poisson_distribution(
             home_team_avg_goals, away_team_avg_goals
         )

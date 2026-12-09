@@ -1,59 +1,111 @@
 {% extends "base.html" %}
 {% block title %}Метрики - Football Expert{% endblock %}
+
 {% block content %}
-
-<!-- Hero Section -->
-<section class="py-12 text-center bg-gradient-to-br from-primary/10 to-secondary/10 rounded-b-xl shadow-md">
-    <div class="container mx-auto px-4">
-        <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-4">Метрики моделей</h1>
-        <p class="text-lg text-gray-600 max-w-xl mx-auto">
-            Оценка эффективности используемых алгоритмов прогнозирования футбольных матчей
-        </p>
+<div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <h1 class="section-title">Метрики моделей</h1>
+        <p class="section-subtitle">Честная оценка на следующем сезоне: train 24/25 → test 25/26</p>
     </div>
-</section>
-
-<!-- Metrics Table -->
-<section class="py-12 bg-white">
-    <div class="container mx-auto px-4">
-        <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden transition hover:shadow-xl">
-
-            <!-- Table Header -->
-            <div class="px-6 py-4 bg-gradient-to-r from-primary to-teal-500 text-white">
-                <h2 class="font-semibold text-lg">Эффективность моделей</h2>
-            </div>
-
-            <!-- Table -->
-            <div class="overflow-x-auto">
-                <table class="min-w-full table-auto text-left">
-                    <thead class="bg-gray-50 text-sm uppercase text-gray-600">
-                        <tr>
-                            <th class="px-6 py-4 font-semibold">Модель</th>
-                            <th class="px-6 py-4 font-semibold">Точность</th>
-                            <th class="px-6 py-4 font-semibold">F1-мера</th>
-                            <th class="px-6 py-4 font-semibold">ROC-AUC</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 text-sm">
-                        {% for model, data in metrics.items() %}
-                            <tr class="hover:bg-gray-50 transition duration-150">
-                                <td class="px-6 py-4 font-medium text-gray-800">{{ model }}</td>
-                                <td class="px-6 py-4 text-primary font-semibold">{{ "%.5f"|format(data.accuracy) }}</td>
-                                <td class="px-6 py-4 text-secondary font-semibold">{{ "%.5f"|format(data.f1_score) }}</td>
-                                <td class="px-6 py-4 text-primary font-semibold">{{ "%.5f"|format(data.roc_auc) }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- CTA Button -->
-<div class="container mx-auto px-4 py-8 text-center">
-    <a href="{{ url_for('predict_page') }}" class="inline-block px-6 py-3 bg-primary hover:bg-teal-600 text-white font-semibold rounded-lg shadow-md transition transform hover:scale-105">
+    <a href="{{ url_for('predict_page') }}" class="btn-secondary">
+        <i class="fas fa-brain text-xs"></i>
         Сделать прогноз
     </a>
 </div>
 
+<div class="mt-6 grid gap-4 sm:grid-cols-2">
+    {% for model, data in metrics.items() %}
+        <div class="card card-pad {{ 'ring-2 ring-primary/30' if model == best_model else '' }}">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold">{{ model }}</h2>
+                    {% if model == best_model %}
+                        <span class="badge mt-1 bg-primary/10 text-primary">
+                            <i class="fas fa-crown text-[10px]"></i>
+                            Лучшая по accuracy
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if data.error %}
+                <p class="mt-4 text-sm text-red-600">{{ data.error }}</p>
+            {% else %}
+                <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    <div class="rounded-xl bg-slate-50 p-3">
+                        <dt class="text-xs text-slate-500">Accuracy</dt>
+                        <dd class="mt-1 text-lg font-bold text-slate-900">{{ "%.3f"|format(data.accuracy) }}</dd>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 p-3">
+                        <dt class="text-xs text-slate-500">F1 (macro)</dt>
+                        <dd class="mt-1 text-lg font-bold text-slate-900">{{ "%.3f"|format(data.f1_score) }}</dd>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 p-3">
+                        <dt class="text-xs text-slate-500">ROC-AUC</dt>
+                        <dd class="mt-1 text-lg font-bold text-slate-900">{{ "%.3f"|format(data.roc_auc) }}</dd>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 p-3">
+                        <dt class="text-xs text-slate-500">Log-loss</dt>
+                        <dd class="mt-1 text-lg font-bold text-slate-900">
+                            {{ "%.3f"|format(data.log_loss) if data.log_loss is not none else "—" }}
+                        </dd>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 p-3 col-span-2">
+                        <dt class="text-xs text-slate-500">Brier score</dt>
+                        <dd class="mt-1 text-lg font-bold text-slate-900">
+                            {{ "%.3f"|format(data.brier) if data.brier is not none else "—" }}
+                        </dd>
+                    </div>
+                </dl>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+
+<div class="mt-8 card card-pad">
+    <h2 class="text-lg font-semibold">Сравнение</h2>
+    <div class="mt-4 overflow-x-auto">
+        <table class="table-base">
+            <thead class="table-head">
+                <tr>
+                    <th class="px-3 py-2">Модель</th>
+                    <th class="px-3 py-2">Accuracy</th>
+                    <th class="px-3 py-2">F1</th>
+                    <th class="px-3 py-2">ROC-AUC</th>
+                    <th class="px-3 py-2">Log-loss</th>
+                    <th class="px-3 py-2">Brier</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for model, data in metrics.items() %}
+                    {% if not data.error %}
+                        <tr class="{{ 'bg-primary/5' if model == best_model else '' }}">
+                            <td class="px-3 py-3 font-medium">{{ model }}</td>
+                            <td class="px-3 py-3">{{ "%.3f"|format(data.accuracy) }}</td>
+                            <td class="px-3 py-3">{{ "%.3f"|format(data.f1_score) }}</td>
+                            <td class="px-3 py-3">{{ "%.3f"|format(data.roc_auc) }}</td>
+                            <td class="px-3 py-3">{{ "%.3f"|format(data.log_loss) if data.log_loss is not none else "—" }}</td>
+                            <td class="px-3 py-3">{{ "%.3f"|format(data.brier) if data.brier is not none else "—" }}</td>
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+    <h3 class="font-semibold text-slate-900">Как читать метрики</h3>
+    <ul class="mt-3 space-y-2">
+        <li><strong>Accuracy</strong> — доля угаданных исходов. Для трёх исходов «случайно» ≈ 33%.</li>
+        <li><strong>F1 (macro)</strong> — баланс точности и полноты по классам.</li>
+        <li><strong>ROC-AUC</strong> — насколько модель различает классы; 0.5 — случайно, 1.0 — идеально.</li>
+        <li><strong>Log-loss</strong> — качество вероятностей; меньше — лучше. У «равномерного» прогноза (1/3, 1/3, 1/3) log-loss ≈ <strong>1.099</strong>.</li>
+        <li><strong>Brier</strong> — средняя квадратичная ошибка вероятностей; меньше — лучше. У равномерного прогноза ≈ <strong>0.667</strong>.</li>
+    </ul>
+    <p class="mt-3 text-xs text-slate-400">
+        Если log-loss и Brier близки к этим значениям, модель пока слабо отличается от случайного выбора.
+        Это нормальный baseline для футбола — дальше улучшаем признаки и калибровку.
+    </p>
+</div>
 {% endblock %}

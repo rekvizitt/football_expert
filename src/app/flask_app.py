@@ -1,7 +1,12 @@
 import json
+import math
 import os
+
+import pandas as pd
 from flask import Flask, request, render_template, redirect, url_for
+
 from src.api import FootballExpertApi
+from src.app.league_meta import LEAGUE_META, league_info
 from src.logger import logger
 from src.database.db_manager import DataBaseManager
 
@@ -10,38 +15,120 @@ api = FootballExpertApi()
 app = Flask(__name__)
 database = DataBaseManager()
 
+
+@app.context_processor
+def inject_league_meta():
+    return {"league_info": league_info, "league_meta": LEAGUE_META}
+
+
 # Главная страница
 @app.route('/')
 def index():
-    return render_template('index.html')
+    upcoming = api.upcoming_matches
+    upcoming_count = 0 if upcoming is None else len(upcoming)
+    next_matches = []
+    if upcoming_count:
+        upcoming = upcoming.copy()
+        upcoming["date"] = pd.to_datetime(upcoming["date"], errors="coerce")
+        upcoming = upcoming.sort_values("date").head(5)
+        upcoming["date"] = upcoming["date"].dt.strftime("%d.%m")
+        next_matches = upcoming.to_dict(orient="records")
+    return render_template(
+        "index.html",
+        upcoming_count=upcoming_count,
+        domestic_count=len(api.domestic_leagues),
+        extra_count=len(api.extra_leagues),
+        next_matches=next_matches,
+    )
 
 # Страница лиг
 @app.route('/leagues', methods=['GET'])
 def leagues_page():
-    leagues = api.leagues
-    return render_template('leagues.html', leagues=leagues)
+    upcoming = api.upcoming_matches
+    counts = (
+        upcoming["league"].value_counts().to_dict()
+        if upcoming is not None and not upcoming.empty
+        else {}
+    )
+    return render_template(
+        'leagues.html',
+        domestic_leagues=api.domestic_leagues,
+        extra_leagues=api.extra_leagues,
+        league_counts=counts,
+    )
 
 # Страница матчей выбранной лиги
 @app.route('/leagues/<league>', methods=['GET'])
 def league_matches_page(league):
-    matches = api.upcoming_matches[api.upcoming_matches['league'] == league]
-    if matches is None or matches.empty:
+    upcoming = api.upcoming_matches
+    if upcoming is None or upcoming.empty:
         return render_template('error.html', message="Нет предстоящих матчей"), 404
-    matches_copy = matches.copy()
-    matches_copy['date'] = matches_copy['date'].dt.strftime('%Y-%m-%d')
-    matches_data = matches_copy.to_dict(orient='records')
-    return render_template('league_matches.html', league=league, matches=matches_data)
+    matches = upcoming[upcoming['league'] == league]
+    if matches.empty:
+        return render_template('error.html', message="Нет предстоящих матчей"), 404
+    matches = matches.copy()
+    matches['date'] = pd.to_datetime(matches['date'], errors='coerce')
+    matches = matches.sort_values('date').head(30)
+    matches['date'] = matches['date'].dt.strftime('%d.%m.%Y')
+    return render_template(
+        'league_matches.html',
+        league=league,
+        matches=matches.to_dict(orient='records'),
+    )
 
 # Страница со всеми матчами
 @app.route('/matches', methods=['GET'])
 def matches_page():
-    matches = api.upcoming_matches
-    if matches is None or matches.empty:
-        return render_template('error.html', message="Нет предстоящих матчей"), 404
-    matches_copy = matches.copy()
-    matches_copy['date'] = matches_copy['date'].dt.strftime('%Y-%m-%d')
-    matches_data = matches_copy.to_dict(orient='records')
-    return render_template('matches.html', matches=matches_data)
+    upcoming = api.upcoming_matches
+    if upcoming is None or upcoming.empty:
+        return render_template(
+            'matches.html',
+            matches=[],
+            leagues=api.leagues,
+            selected_league='',
+            days='',
+            page=1,
+            total_pages=1,
+            total=0,
+        )
+
+    matches = upcoming.copy()
+    matches['date'] = pd.to_datetime(matches['date'], errors='coerce')
+
+    selected_league = request.args.get('league', '')
+    if selected_league:
+        matches = matches[matches['league'] == selected_league]
+
+    days = request.args.get('days', '')
+    if days.isdigit():
+        limit = pd.Timestamp.now().normalize() + pd.Timedelta(days=int(days))
+        matches = matches[matches['date'] <= limit]
+
+    matches = matches.sort_values('date')
+    total = len(matches)
+    per_page = 20
+    total_pages = max(1, math.ceil(total / per_page))
+
+    try:
+        page = max(1, int(request.args.get('page', 1)))
+    except ValueError:
+        page = 1
+    page = min(page, total_pages)
+
+    start = (page - 1) * per_page
+    page_matches = matches.iloc[start:start + per_page].copy()
+    page_matches['date'] = page_matches['date'].dt.strftime('%d.%m.%Y')
+
+    return render_template(
+        'matches.html',
+        matches=page_matches.to_dict(orient='records'),
+        leagues=api.leagues,
+        selected_league=selected_league,
+        days=days,
+        page=page,
+        total_pages=total_pages,
+        total=total,
+    )
 
 # Страница для предсказания результата любого матча
 @app.route('/predict', methods=['GET', 'POST'])
@@ -50,7 +137,7 @@ def predict_page():
         home_team = request.form['home_team']
         away_team = request.form['away_team']
         return redirect(url_for('predict_match_page', home_team=home_team, away_team=away_team))
-    leagues = api.leagues
+    leagues = api.domestic_leagues
     teams = api.create_team_league_dict()
     return render_template('predict.html', leagues=leagues, teams=teams)
 
@@ -74,24 +161,49 @@ def predict_match_page(home_team, away_team):
         combined_prediction_proba = results["combined_probabilities"]
         winner = results["winner"]
 
-        # Calculate Poisson probabilities for exact score
-        home_team_avg_goals = match_data['home_goals_last_5'].iloc[0] / 5
-        away_team_avg_goals = match_data['away_goals_last_5'].iloc[0] / 5
+        # Ожидаемые голы: смесь атаки команды и обороны соперника.
+        home_attack = match_data['home_goals_last_5'].iloc[0] / 5
+        away_attack = match_data['away_goals_last_5'].iloc[0] / 5
+        home_defence = match_data['home_conceded_goals_last_5'].iloc[0] / 5
+        away_defence = match_data['away_conceded_goals_last_5'].iloc[0] / 5
+        home_team_avg_goals = (home_attack + away_defence) / 2
+        away_team_avg_goals = (away_attack + home_defence) / 2
         poisson_probabilities = api.predictor.poisson_distribution(home_team_avg_goals, away_team_avg_goals)
 
         top_scores = sorted(poisson_probabilities.items(), key=lambda x: x[1], reverse=True)[:5]
+
+        league = None
+        upcoming = api.upcoming_matches
+        if upcoming is not None and not upcoming.empty:
+            row = upcoming[
+                (upcoming["home_team"] == home_team)
+                & (upcoming["away_team"] == away_team)
+            ]
+            if not row.empty:
+                league = row.iloc[0].get("league")
 
         # Формируем ответ
         response = {
             "home_team": home_team,
             "away_team": away_team,
+            "league": league,
+            "match_date": pd.to_datetime(match_date).strftime('%d.%m.%Y'),
             "predictions": {
                 "home_win": float(combined_prediction_proba['home_win']),
                 "draw": float(combined_prediction_proba['draw']),
                 "away_win": float(combined_prediction_proba['away_win']),
             },
-            "winner": winner,  # Добавляем определенного победителя
-            "score_probabilities": dict(top_scores),       
+            "winner": winner,
+            "model_predictions": {
+                name: api.predictor.interpret_prediction(
+                    prediction, home_team, away_team
+                )
+                for name, prediction in results["predictions"].items()
+            },
+            "top_scores": [
+                {"score": f"{home}:{away}", "probability": float(probability)}
+                for (home, away), probability in top_scores
+            ],
         }
         # Сохраняем предсказание в базу данных
         db_result = database.add_match_prediction(home_team, away_team, response)
@@ -120,13 +232,26 @@ def metrics_page():
                     "accuracy": metrics.get("accuracy", 0),
                     "f1_score": metrics.get("f1", 0),
                     "roc_auc": metrics.get("roc_auc", 0),
+                    "log_loss": metrics.get("log_loss"),
+                    "brier": metrics.get("brier"),
                 }
         except FileNotFoundError:
             metrics_data[model] = {"error": "Metrics not found"}
         except Exception as e:
             logger.error(f"Error loading metrics for {model}: {e}")
             metrics_data[model] = {"error": "Error loading metrics"}
-    return render_template('metrics.html', metrics=metrics_data)
+
+    valid_metrics = {
+        name: data for name, data in metrics_data.items() if "accuracy" in data
+    }
+    best_model = (
+        max(valid_metrics, key=lambda name: valid_metrics[name]["accuracy"])
+        if valid_metrics
+        else None
+    )
+    return render_template(
+        'metrics.html', metrics=metrics_data, best_model=best_model
+    )
 
 # Страница справки
 @app.route('/help', methods=['GET'])

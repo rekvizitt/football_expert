@@ -1,0 +1,44 @@
+{% macro team_logo(team, size='team-logo') -%}
+<img src="{{ url_for('static', filename='icons/' + team + '.png') }}"
+     alt="{{ team }}"
+     class="{{ size }}"
+     loading="lazy"
+     onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/placeholder.svg') }}';">
+{%- endmacro %}
+
+{% macro league_badge(league) -%}
+{% set info = league_info(league) %}
+<span class="badge bg-slate-100 text-slate-700">
+    <span>{{ info.flag }}</span>
+    <span>{{ info.country }} · {{ info.name }}</span>
+</span>
+{%- endmacro %}
+
+{% macro match_card(match) -%}
+<div class="card card-pad flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
+        {{ league_badge(match.league) }}
+        <span class="shrink-0">
+            {{ match.date }}{% if match.time %} · {{ match.time.split(' (')[0] }}{% endif %}
+        </span>
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+            {{ team_logo(match.home_team) }}
+            <span class="truncate font-medium">{{ match.home_team }}</span>
+        </div>
+        <span class="text-xs font-semibold uppercase text-slate-400">vs</span>
+        <div class="flex min-w-0 flex-1 items-center justify-end gap-2 text-right">
+            <span class="truncate font-medium">{{ match.away_team }}</span>
+            {{ team_logo(match.away_team) }}
+        </div>
+    </div>
+
+    <a href="{{ url_for('predict_match_page', home_team=match.home_team, away_team=match.away_team) }}"
+       class="btn-primary w-full">
+        <i class="fas fa-brain text-xs"></i>
+        Прогноз
+    </a>
+</div>
+{%- endmacro %}

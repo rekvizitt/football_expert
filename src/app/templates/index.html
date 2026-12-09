@@ -1,107 +1,114 @@
 {% extends "base.html" %}
+{% from "_macros.html" import match_card with context %}
 {% block title %}Главная - Football Expert{% endblock %}
-{% block content %}
 
-<!-- Hero Section -->
-<section class="py-16 md:py-24 text-center bg-gradient-to-br from-primary/10 to-secondary/10 rounded-b-xl shadow-md">
-    <div class="container mx-auto px-4">
-        <h1 class="text-3xl md:text-5xl font-extrabold text-gray-800 mb-6 leading-tight">
-            Football Expert — AI прогнозы футбольных матчей
-        </h1>
-        <p class="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto mb-8">
-            Точные предсказания результатов матчей топ-5 европейских лиг с использованием машинного обучения
-        </p>
-        <a href="{{ url_for('predict_page') }}" class="inline-block px-6 py-3 bg-primary hover:bg-teal-600 text-white font-semibold rounded-lg shadow-md transition transform hover:scale-105">
-            Сделать прогноз
+{% block content %}
+<section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
+    <div class="grid gap-8 p-8 sm:p-12 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+        <div>
+            <span class="badge bg-primary/10 text-primary">
+                <i class="fas fa-bolt text-[10px]"></i>
+                ML-прогнозы · топ-5 лиг и еврокубки
+            </span>
+            <h1 class="mt-4 text-3xl font-extrabold leading-tight text-slate-900 sm:text-4xl lg:text-5xl">
+                Прогнозы футбольных матчей<br class="hidden sm:block">
+                на данных, а не на интуиции
+            </h1>
+            <p class="mt-4 max-w-xl text-base text-slate-600">
+                Четыре модели, форма команд, рейтинги и статистика сезона.
+                Вероятности исходов, наиболее вероятный счёт и честная оценка качества.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <a href="{{ url_for('predict_page') }}" class="btn-primary">
+                    <i class="fas fa-brain text-xs"></i>
+                    Сделать прогноз
+                </a>
+                <a href="{{ url_for('matches_page') }}" class="btn-secondary">
+                    <i class="fas fa-calendar-days text-xs"></i>
+                    Ближайшие матчи
+                </a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-2xl bg-slate-50 p-5">
+                <div class="text-3xl font-bold text-primary">{{ upcoming_count }}</div>
+                <div class="mt-1 text-sm text-slate-500">предстоящих матчей</div>
+            </div>
+            <div class="rounded-2xl bg-slate-50 p-5">
+                <div class="text-3xl font-bold text-primary">{{ domestic_count + extra_count }}</div>
+                <div class="mt-1 text-sm text-slate-500">турниров</div>
+            </div>
+            <div class="rounded-2xl bg-slate-50 p-5">
+                <div class="text-3xl font-bold text-primary">4</div>
+                <div class="mt-1 text-sm text-slate-500">модели</div>
+            </div>
+            <div class="rounded-2xl bg-slate-50 p-5">
+                <div class="text-3xl font-bold text-primary">2</div>
+                <div class="mt-1 text-sm text-slate-500">сезона в обучении</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if next_matches %}
+<section class="mt-10">
+    <div class="flex items-end justify-between gap-4">
+        <div>
+            <h2 class="section-title">Ближайшие матчи</h2>
+            <p class="section-subtitle">Нажмите «Прогноз», чтобы увидеть вероятности</p>
+        </div>
+        <a href="{{ url_for('matches_page') }}" class="btn-ghost hidden sm:inline-flex">
+            Все матчи <i class="fas fa-arrow-right text-xs"></i>
         </a>
     </div>
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {% for match in next_matches %}
+            {{ match_card(match) }}
+        {% endfor %}
+    </div>
 </section>
+{% endif %}
 
-<!-- Stats Grid -->
-<section class="py-12 bg-white">
-    <div class="container mx-auto px-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <!-- Stat 1 -->
-        <div class="bg-white p-6 rounded-lg shadow hover:shadow-xl transition text-center border border-gray-100">
-            <div class="text-4xl font-bold text-primary mb-2">5</div>
-            <div class="text-gray-600">Топовых европейских лиг</div>
+<section class="mt-10 grid gap-4 lg:grid-cols-3">
+    <div class="card card-pad">
+        <div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <i class="fas fa-list-check"></i>
         </div>
-        <!-- Stat 2 -->
-        <div class="bg-white p-6 rounded-lg shadow hover:shadow-xl transition text-center border border-gray-100">
-            <div class="text-4xl font-bold text-primary mb-2">4</div>
-            <div class="text-gray-600">Алгоритма анализа</div>
+        <h3 class="mt-4 text-lg font-semibold">1. Выберите матч</h3>
+        <p class="mt-2 text-sm text-slate-600">
+            Откройте ближайшие матчи или выберите две команды вручную.
+        </p>
+    </div>
+    <div class="card card-pad">
+        <div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <i class="fas fa-gears"></i>
         </div>
-        <!-- Stat 3 -->
-        <div class="bg-white p-6 rounded-lg shadow hover:shadow-xl transition text-center border border-gray-100">
-            <div class="text-4xl font-bold text-primary mb-2">50+</div>
-            <div class="text-gray-600">Статистических параметров</div>
+        <h3 class="mt-4 text-lg font-semibold">2. Модели считают</h3>
+        <p class="mt-2 text-sm text-slate-600">
+            Форма за 5 матчей, статистика сезона и рейтинги клубов превращаются в признаки.
+        </p>
+    </div>
+    <div class="card card-pad">
+        <div class="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <i class="fas fa-chart-simple"></i>
         </div>
+        <h3 class="mt-4 text-lg font-semibold">3. Смотрите вероятности</h3>
+        <p class="mt-2 text-sm text-slate-600">
+            Победа, ничья, поражение и топ-5 вероятных счетов — без «магии».
+        </p>
     </div>
 </section>
 
-<!-- Features Section -->
-<section class="py-12 bg-gray-50">
-    <div class="container mx-auto px-4 grid md:grid-cols-2 gap-8">
-
-        <!-- Card 1 -->
-        <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 transition hover:shadow-xl">
-            <div class="bg-gradient-to-r from-primary to-teal-600 text-white px-6 py-4">
-                <h2 class="text-xl font-semibold">Наши технологии</h2>
-            </div>
-            <div class="p-6">
-                <p class="mb-4 text-gray-700">Система анализирует матчи из топ-5 европейских лиг (АПЛ, Ла Лига, Бундеслига, Серия А, Лига 1) с использованием:</p>
-                <ul class="space-y-3 text-gray-700">
-                    <li class="flex items-start space-x-2">
-                        <i class="fas fa-robot text-primary mt-1"></i>
-                        <span>Моделей машинного обучения</span>
-                    </li>
-                    <li class="flex items-start space-x-2">
-                        <i class="fas fa-calculator text-green-500 mt-1"></i>
-                        <span>Распределения Пуассона для вероятностей счёта</span>
-                    </li>
-                    <li class="flex items-start space-x-2">
-                        <i class="fas fa-database text-purple-500 mt-1"></i>
-                        <span>50+ статистических параметров (xG, форма команд и др.)</span>
-                    </li>
-                    <li class="flex items-start space-x-2">
-                        <i class="fas fa-sync-alt text-yellow-500 mt-1"></i>
-                        <span>Актуальных данных о предстоящих матчах</span>
-                    </li>
-                </ul>
-            </div>
-        </div>
-
-        <!-- Card 2 -->
-        <div class="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 transition hover:shadow-xl">
-            <div class="bg-gradient-to-r from-primary to-teal-600 text-white px-6 py-4">
-                <h2 class="text-xl font-semibold">Как получить прогноз</h2>
-            </div>
-            <div class="p-6">
-                <div class="space-y-6">
-                    <div class="flex items-start">
-                        <div class="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 text-primary font-bold">1</div>
-                        <div class="ml-4">
-                            <h3 class="font-semibold text-gray-800">Выберите команды</h3>
-                            <p class="text-gray-600">Укажите домашнюю и гостевую команды из доступных лиг</p>
-                        </div>
-                    </div>
-                    <div class="flex items-start">
-                        <div class="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 text-primary font-bold">2</div>
-                        <div class="ml-4">
-                            <h3 class="font-semibold text-gray-800">Анализ данных</h3>
-                            <p class="text-gray-600">Система автоматически соберёт актуальную статистику по выбранным командам</p>
-                        </div>
-                    </div>
-                    <div class="flex items-start">
-                        <div class="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 text-primary font-bold">3</div>
-                        <div class="ml-4">
-                            <h3 class="font-semibold text-gray-800">Получите прогноз</h3>
-                            <p class="text-gray-600">Вероятности исхода и наиболее вероятные счета на основе анализа</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<section class="mt-10 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+    <div class="flex items-start gap-3">
+        <i class="fas fa-scale-balanced mt-0.5"></i>
+        <p>
+            <strong>Честно о модели:</strong> на тестовом сезоне точность около 50%,
+            а виртуальный банкролл в mock-ставках пока чуть ниже старта.
+            Мы не обещаем «обыграть букмекера» — проект показывает, как ML работает на реальных данных.
+            Подробности — в <a href="{{ url_for('metrics_page') }}" class="underline">метриках</a>.
+        </p>
     </div>
 </section>
-
 {% endblock %}

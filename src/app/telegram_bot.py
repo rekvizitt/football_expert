@@ -98,9 +98,13 @@ async def generate_match_prediction_response(home_team_name, away_team_name, dat
     combined_prediction_proba = results["combined_probabilities"]
     winner = results["winner"]
 
-    # Calculate Poisson probabilities for exact score
-    home_team_avg_goals = match_data['home_goals_last_5'].iloc[0] / 5
-    away_team_avg_goals = match_data['away_goals_last_5'].iloc[0] / 5
+    # Ожидаемые голы: смесь атаки команды и обороны соперника.
+    home_attack = match_data['home_goals_last_5'].iloc[0] / 5
+    away_attack = match_data['away_goals_last_5'].iloc[0] / 5
+    home_defence = match_data['home_conceded_goals_last_5'].iloc[0] / 5
+    away_defence = match_data['away_conceded_goals_last_5'].iloc[0] / 5
+    home_team_avg_goals = (home_attack + away_defence) / 2
+    away_team_avg_goals = (away_attack + home_defence) / 2
     poisson_probabilities = api.predictor.poisson_distribution(home_team_avg_goals, away_team_avg_goals)
 
     # Format the response

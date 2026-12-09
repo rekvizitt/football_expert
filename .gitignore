@@ -5,3 +5,4 @@ __pycache__/
 *.db
 football_expert.db
 data/mock_bets/
+node_modules/
