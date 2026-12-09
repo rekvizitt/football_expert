@@ -81,6 +81,7 @@ class ModelTrainer:
                 scoring="f1_macro",
                 n_jobs=-1,
                 n_iter=5,
+                random_state=42,
             )
             random_search.fit(X_train, y_train)
             logger.debug(f'Гиперпараметры настроены для {model_class.__name__}. Лучшие параметры: {random_search.best_params_}')
