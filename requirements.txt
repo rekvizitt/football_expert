@@ -3,6 +3,7 @@ fuzzywuzzy>=0.18.0
 joblib>=1.4.0
 numpy>=1.26.0
 pandas>=2.1.1
+python-dotenv>=1.0.0
 python-telegram-bot>=21.11.1
 rich>=13.9.4
 scikit-learn>=1.4.0

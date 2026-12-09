@@ -1,4 +1,5 @@
 import json
+import os
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application,
@@ -9,12 +10,11 @@ from telegram.ext import (
     ContextTypes,
 )
 import datetime
+from dotenv import load_dotenv
 from src.api import FootballExpertApi
 from src.logger import logger
 
-leagues = ["ENG-Premier League", "ESP-La Liga", "FRA-Ligue 1", "GER-Bundesliga", "ITA-Serie A"]
-seasons = ["2425"]
-api = FootballExpertApi(leagues, seasons)
+api = FootballExpertApi()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Обработчик команды /start."""
@@ -35,8 +35,11 @@ async def matches_command(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
     # Проверяем наличие кэша предстоящих матчей
     matches = api.upcoming_matches
     if matches is None or matches.empty:
-        await update.message.reply_text("На этой неделе нет предстоящих матчей.")
+        await update.message.reply_text("Нет предстоящих матчей.")
         return
+
+    # Telegram не принимает сотни кнопок: показываем ближайшие 30 матчей.
+    matches = matches.sort_values("date").head(30)
 
     # Группируем матчи по лигам
     leagues = matches['league'].unique()
@@ -46,13 +49,13 @@ async def matches_command(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         league_matches = matches[matches['league'] == league]
         keyboard.append([InlineKeyboardButton(f"⭐ {league}", callback_data="noop")])  # Разделитель для лиги
 
-        for _, match in league_matches.iterrows():
+        for idx, match in league_matches.iterrows():
             home_team = match["home_team"]
             away_team = match["away_team"]
             date_time = f"{match['date'].date()} {match['time']}"
             button_text = f"{home_team} vs {away_team} ({date_time})"
-            callback_data = f"predict_{home_team}_{away_team}_{match['date'].date()}"
-            keyboard.append([InlineKeyboardButton(button_text, callback_data=callback_data)])
+            # callback_data ограничен 64 байтами, поэтому передаём индекс.
+            keyboard.append([InlineKeyboardButton(button_text, callback_data=f"predict_{idx}")])
 
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text("Выберите матч для предсказания:", reply_markup=reply_markup)
@@ -95,8 +98,8 @@ async def generate_match_prediction_response(home_team_name, away_team_name, dat
     winner = results["winner"]
 
     # Calculate Poisson probabilities for exact score
-    home_team_avg_goals = match_data['home_xg_last_5'].iloc[0]  
-    away_team_avg_goals = match_data['away_xg_last_5'].iloc[0]
+    home_team_avg_goals = match_data['home_goals_last_5'].iloc[0] / 5
+    away_team_avg_goals = match_data['away_goals_last_5'].iloc[0] / 5
     poisson_probabilities = api.predictor.poisson_distribution(home_team_avg_goals, away_team_avg_goals)
 
     # Format the response
@@ -200,15 +203,26 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     # Разбираем данные из callback_data
     data_parts = query.data.split("_")
 
+    if data_parts[0] == "noop":
+        return
+
     if data_parts[0] == "predict":
-        if len(data_parts) != 4:
+        if len(data_parts) != 2:
             await query.edit_message_text(text="Ошибка: Некорректные данные для предсказания.")
             return
 
-        _, home_team, away_team, date = data_parts
+        try:
+            match = api.upcoming_matches.loc[int(data_parts[1])]
+        except (KeyError, ValueError, IndexError):
+            await query.edit_message_text(
+                text="Матч не найден. Обнови список командой /matches."
+            )
+            return
 
         # Генерируем ответ
-        response = await generate_match_prediction_response(home_team, away_team, date)
+        response = await generate_match_prediction_response(
+            match["home_team"], match["away_team"], match["date"].date()
+        )
 
         if "Не удалось сгенерировать данные" in response:
             await query.edit_message_text(text=response)
@@ -225,7 +239,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 async def league_handler(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
     """Обработчик выбора лиги."""
     query = update.callback_query
-    await query.answer()
 
     league = query.data[7:]  # Удаляем "league_" из callback_data
 
@@ -234,17 +247,20 @@ async def league_handler(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
     # Получаем матчи для выбранной лиги
     matches = api.upcoming_matches[api.upcoming_matches['league'] == league]
     if matches is None or matches.empty:
-        await query.edit_message_text(text=f"На этой неделе нет предстоящих матчей в лиге {league}.")
+        await query.edit_message_text(text=f"Нет предстоящих матчей в лиге {league}.")
         return
+
+    # Ограничиваем количество кнопок, чтобы Telegram принял сообщение.
+    matches = matches.sort_values("date").head(30)
 
     # Создаем клавиатуру с кнопками для каждого матча
     keyboard = []
-    for _, match in matches.iterrows():
+    for idx, match in matches.iterrows():
         home_team = match["home_team"]
         away_team = match["away_team"]
         date_time = f"{match['date'].date()} {match['time']}"
         button_text = f"{home_team} vs {away_team} ({date_time})"
-        callback_data = f"predict_{home_team}_{away_team}_{match['date'].date()}"
+        callback_data = f"predict_{idx}"
         keyboard.append([InlineKeyboardButton(button_text, callback_data=callback_data)])
 
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -321,8 +337,14 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> N
 
 def main() -> None:
     """Запуск бота."""
-    # Инициализация бота
-    token = "TOKEN"
+    # Токен берём из .env / переменной окружения, а не из кода.
+    load_dotenv()
+    token = os.getenv("TELEGRAM_BOT_TOKEN")
+    if not token:
+        raise RuntimeError(
+            "TELEGRAM_BOT_TOKEN не задан. "
+            "Скопируй .env.example в .env и укажи токен от @BotFather."
+        )
     application = Application.builder().token(token).build()
     
     # Добавление обработчиков команд
@@ -333,7 +355,6 @@ def main() -> None:
     application.add_handler(CommandHandler("metrics", metrics_command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CallbackQueryHandler(button_handler))
-    application.add_handler(CallbackQueryHandler(league_handler, pattern="^league_"))
 
     # Добавление обработчика ошибок
     application.add_error_handler(error_handler)
