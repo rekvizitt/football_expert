@@ -11,7 +11,6 @@ def _teams():
         {"name": "Low B", "overall": 63, "attack": 62, "defence": 64},
     ]
 
-
 def test_clusters_are_ordered_by_strength():
     teams = _teams()
     model = KMeansClustering(
@@ -47,3 +46,20 @@ def test_same_seed_gives_same_result():
         }
 
     assert labels(7) == labels(7)
+
+
+def test_cluster_teams_supports_any_k():
+    from src.data.team_clusters import cluster_teams, silhouette_score
+
+    teams = _teams()
+    for k in (2, 3):
+        levels, _ = cluster_teams(teams, n_clusters=k)
+        assert len(levels) == k
+        assert levels[0]["mean_overall"] >= levels[-1]["mean_overall"]
+        assert {team["name"] for level in levels for team in level["teams"]} == {
+            team["name"] for team in teams
+        }
+
+        score = silhouette_score(teams, levels)
+        assert score is not None
+        assert -1.0 <= score <= 1.0

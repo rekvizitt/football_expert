@@ -7,7 +7,12 @@ from flask import Flask, request, render_template, redirect, url_for
 
 from src.api import FootballExpertApi
 from src.app.league_meta import LEAGUE_META, league_info
-from src.data.team_clusters import CLUSTER_METRICS, build_clusters
+from src.data.team_clusters import (
+    CLUSTER_METRICS,
+    cluster_teams,
+    evaluate_k,
+    load_cluster_teams,
+)
 from src.logger import logger
 from src.database.db_manager import DataBaseManager
 
@@ -401,24 +406,43 @@ def fill_database_page():
 @app.route('/clustering', methods=['GET'])
 def clustering_page():
     try:
-        clustered_teams, model = build_clusters(season=api.predict_season)
+        k = int(request.args.get('k', 3))
+    except (TypeError, ValueError):
+        k = 3
+    k = max(2, min(5, k))
+
+    try:
+        teams = load_cluster_teams(season=api.predict_season)
+        levels, model = cluster_teams(teams, n_clusters=k)
+        scores = evaluate_k(teams)
+        best_k = max(
+            (value for value, score in scores.items() if score is not None),
+            key=lambda value: scores[value],
+            default=None,
+        )
     except Exception as e:
         logger.error("Ошибка при кластеризации: %s", e)
         return render_template(
             "clustering.html",
-            clustered_teams=None,
+            levels=None,
             error=str(e),
             season=api.predict_season,
             metrics=CLUSTER_METRICS,
+            k=k,
+            scores={},
+            best_k=None,
         )
 
     return render_template(
         "clustering.html",
-        clustered_teams=clustered_teams,
+        levels=levels,
         error=None,
         season=api.predict_season,
         metrics=CLUSTER_METRICS,
+        k=k,
         n_clusters=model.n_clusters,
+        scores=scores,
+        best_k=best_k,
     )
 
 @app.errorhandler(404)

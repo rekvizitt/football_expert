@@ -3,10 +3,12 @@
 
 {% block content %}
 {% set metric_names = {'overall': 'общий рейтинг', 'attack': 'атака', 'defence': 'защита'} %}
-{% set color_map = {
-    'best': {'bg': 'bg-emerald-50', 'border': 'border-emerald-400', 'icon': 'fa-trophy', 'text': 'text-emerald-700'},
-    'middle': {'bg': 'bg-amber-50', 'border': 'border-amber-400', 'icon': 'fa-star-half-stroke', 'text': 'text-amber-700'},
-    'worst': {'bg': 'bg-rose-50', 'border': 'border-rose-400', 'icon': 'fa-arrow-trend-down', 'text': 'text-rose-700'}
+{% set style_map = {
+    'emerald': {'bg': 'bg-emerald-50', 'border': 'border-emerald-400', 'text': 'text-emerald-700', 'icon': 'fa-trophy'},
+    'sky': {'bg': 'bg-sky-50', 'border': 'border-sky-400', 'text': 'text-sky-700', 'icon': 'fa-arrow-up'},
+    'amber': {'bg': 'bg-amber-50', 'border': 'border-amber-400', 'text': 'text-amber-700', 'icon': 'fa-star-half-stroke'},
+    'orange': {'bg': 'bg-orange-50', 'border': 'border-orange-400', 'text': 'text-orange-700', 'icon': 'fa-arrow-down'},
+    'rose': {'bg': 'bg-rose-50', 'border': 'border-rose-400', 'text': 'text-rose-700', 'icon': 'fa-arrow-trend-down'}
 } %}
 
 <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -22,14 +24,14 @@
     </a>
 </div>
 
-{% if clustered_teams %}
+{% if levels %}
     <div class="card card-pad mt-6">
         <div class="grid gap-5 sm:grid-cols-3">
             <div>
                 <div class="eyebrow">Алгоритм</div>
                 <p class="mt-1 text-sm text-slate-600">
-                    K-means, {{ n_clusters }} кластера. Реализация без готовых
-                    библиотек, seed фиксирован — результат воспроизводим.
+                    K-means, реализован вручную. Seed фиксирован — результат
+                    воспроизводим.
                 </p>
             </div>
             <div>
@@ -42,28 +44,74 @@
             <div>
                 <div class="eyebrow">Порядок</div>
                 <p class="mt-1 text-sm text-slate-600">
-                    Кластеры отсортированы по среднему рейтингу: от сильнейших
-                    к слабейшим. Это не строгий рейтинг — при дисбалансе атаки
-                    и защиты команда может попасть в средний кластер.
+                    Уровни отсортированы по среднему рейтингу: от сильнейших
+                    к слабейшим.
                 </p>
             </div>
         </div>
     </div>
 
+    <div class="card card-pad mt-4">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <div class="eyebrow">Число кластеров</div>
+                <p class="mt-1 text-sm text-slate-500">
+                    Меняйте k и сравнивайте silhouette score.
+                </p>
+            </div>
+            {% if best_k and best_k != k %}
+                <p class="text-xs text-slate-500">
+                    По silhouette лучше k = <strong>{{ best_k }}</strong>
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {% for value in [2, 3, 4, 5] %}
+                {% set score = scores.get(value) %}
+                <a href="{{ url_for('clustering_page', k=value) }}"
+                   class="rounded-md border px-3 py-2.5 text-center transition
+                          {{ 'border-primary bg-primary/5' if value == k else 'border-line bg-white hover:bg-paper' }}">
+                    <div class="flex items-center justify-center gap-1 text-sm font-semibold
+                                {{ 'text-primary' if value == k else 'text-slate-700' }}">
+                        k = {{ value }}
+                        {% if value == best_k %}
+                            <i class="fas fa-star text-[9px] text-amber-500"></i>
+                        {% endif %}
+                    </div>
+                    <div class="mt-0.5 text-xs text-slate-500">
+                        silhouette
+                        {{ "%.3f"|format(score) if score is not none else "—" }}
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+
+        <p class="mt-3 text-xs text-slate-400">
+            Silhouette показывает, насколько кластеры плотные и далеко ли они друг
+            от друга: ближе к 1 — лучше, около 0 — границы размыты.
+        </p>
+    </div>
+
     <div class="mt-6 grid gap-6">
-        {% for cluster_type in ['best', 'middle', 'worst'] %}
-            {% set teams = clustered_teams.get(cluster_type, []) %}
-            {% set style = color_map[cluster_type] %}
+        {% for level in levels %}
+            {% set style = style_map.get(level.style, style_map['amber']) %}
+            {% set teams = level.teams %}
 
             <div class="card overflow-hidden border-l-4 {{ style.border }}">
-                <div class="flex items-center justify-between gap-3 {{ style.bg }} px-5 py-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 {{ style.bg }} px-5 py-4">
                     <h2 class="flex items-center gap-2 text-lg {{ style.text }}">
                         <i class="fas {{ style.icon }}"></i>
-                        {% if cluster_type == 'best' %}Лучшие команды
-                        {% elif cluster_type == 'middle' %}Средние команды
-                        {% else %}Слабейшие команды{% endif %}
+                        {{ level.label }}
                     </h2>
-                    <span class="badge bg-white/70 {{ style.text }}">{{ teams|length }} команд</span>
+                    <div class="flex items-center gap-2">
+                        <span class="badge bg-white/70 {{ style.text }}">
+                            {{ teams|length }} команд
+                        </span>
+                        <span class="badge bg-white/70 {{ style.text }}">
+                            средний рейтинг {{ level.mean_overall }}
+                        </span>
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -126,7 +174,9 @@
 
     <p class="mt-6 text-xs text-slate-400">
         Голы и владение — суммарная статистика состава за сезон, они не участвуют
-        в кластеризации, а показываются для контекста.
+        в кластеризации, а показываются для контекста. Кластеры — не строгий
+        рейтинг: при дисбалансе атаки и защиты команда может попасть в средний
+        уровень.
     </p>
 {% else %}
     <div class="empty-state mt-6">

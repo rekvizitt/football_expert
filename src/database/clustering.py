@@ -50,29 +50,32 @@ class KMeansClustering:
 
             self.centroids = new_centroids
 
-    def cluster_teams(self, teams: List[Dict]) -> Dict[str, List[Dict]]:
-        """Кластеризует команды и возвращает словарь с названиями кластеров"""
+    def cluster_groups(self, teams: List[Dict]) -> List[List[Dict]]:
+        """Возвращает кластеры списком: от сильнейшего к слабейшему."""
         if self.centroids is None:
             raise ValueError("Model not fitted. Call fit() before clustering.")
 
-        # Сопоставляем индексы кластеров с именами 'best', 'middle', 'worst'
-        sorted_indices = self._rank_centroids_by_strength()
-
-        # Группируем команды
-        clusters = {i: [] for i in range(self.n_clusters)}
+        order = self._rank_centroids_by_strength()
+        groups = {i: [] for i in range(self.n_clusters)}
         for team in teams:
             metrics = self._extract_metrics(team)
             cluster_idx = self._assign_cluster(metrics)
-            clusters[cluster_idx].append(team)
+            groups[cluster_idx].append(team)
 
-        # Переименовываем кластеры
-        labeled_clusters = {
-            'best': clusters[sorted_indices[0]],
-            'middle': clusters[sorted_indices[1]],
-            'worst': clusters[sorted_indices[2]]
-        }
+        return [groups[index] for index in order]
 
-        return labeled_clusters
+    def cluster_teams(self, teams: List[Dict]) -> Dict[str, List[Dict]]:
+        """Кластеризует команды и возвращает словарь с названиями кластеров"""
+        groups = self.cluster_groups(teams)
+
+        if self.n_clusters == 3:
+            return {
+                "best": groups[0],
+                "middle": groups[1],
+                "worst": groups[2],
+            }
+
+        return {f"level_{index + 1}": group for index, group in enumerate(groups)}
 
     def _extract_metrics(self, team: Dict) -> Dict[str, float]:
         return {
