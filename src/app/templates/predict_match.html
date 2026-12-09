@@ -111,7 +111,9 @@
                 <tbody class="divide-y divide-slate-100">
                     {% for model, verdict in prediction.model_predictions.items() %}
                         <tr>
-                            <td class="px-3 py-3 font-medium">{{ model|replace('_', ' ')|title }}</td>
+                            <td class="px-3 py-3 font-medium">
+                                {{ 'XGBoost' if model == 'xgboost' else model|replace('_', ' ')|title }}
+                            </td>
                             <td class="px-3 py-3 text-slate-600">{{ verdict }}</td>
                         </tr>
                     {% endfor %}

@@ -138,7 +138,7 @@ def predict_page():
         away_team = request.form['away_team']
         return redirect(url_for('predict_match_page', home_team=home_team, away_team=away_team))
     leagues = api.domestic_leagues
-    teams = api.create_team_league_dict()
+    teams = api.create_team_league_dict(season=api.predict_season)
     return render_template('predict.html', leagues=leagues, teams=teams)
 
 # Предсказание матча
